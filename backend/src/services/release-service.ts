@@ -1,17 +1,17 @@
 import bcrypt from 'bcryptjs';
-import { db } from '../db';
+import { db } from '../db/index.js';
 import {
   releaseLinks,
   contacts,
   capsules,
   users,
   emailQueue,
-} from '../db/schema';
+} from '../db/schema.js';
 import { eq, and } from 'drizzle-orm';
-import { AppError, ErrorCodes } from '../types/errors';
-import { generateId, hashToken } from '../lib/crypto-utils';
-import { logEvent } from './audit-service';
-import logger from '../lib/logger';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { generateId, hashToken } from '../lib/crypto-utils.js';
+import { logEvent } from './audit-service.js';
+import logger from '../lib/logger.js';
 
 /**
  * Release service

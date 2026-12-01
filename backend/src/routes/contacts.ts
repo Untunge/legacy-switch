@@ -4,11 +4,11 @@ import {
   addContact,
   listContacts,
   removeContact,
-} from '../services/contact-service';
-import { addContactSchema } from '../types/schemas';
-import { AppError, ErrorCodes } from '../types/errors';
-import { authMiddleware } from '../middleware/auth-middleware';
-import logger from '../lib/logger';
+} from '../services/contact-service.js';
+import { addContactSchema } from '../types/schemas.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { authMiddleware } from '../middleware/auth-middleware.js';
+import logger from '../lib/logger.js';
 
 const router = new Hono();
 

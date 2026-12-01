@@ -1,8 +1,8 @@
-import { db } from '../db';
-import { auditLog } from '../db/schema';
+import { db } from '../db/index.js';
+import { auditLog } from '../db/schema.js';
 import { eq, desc } from 'drizzle-orm';
-import { generateId, generateAuditHash } from '../lib/crypto-utils';
-import logger from '../lib/logger';
+import { generateId, generateAuditHash } from '../lib/crypto-utils.js';
+import logger from '../lib/logger.js';
 
 /**
  * Audit service

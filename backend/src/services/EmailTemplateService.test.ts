@@ -4,8 +4,8 @@ import {
   renderTemplate,
   type TemplateData,
   type RenderedEmail,
-} from './EmailTemplateService';
-import logger from '../lib/logger';
+} from './EmailTemplateService.js';
+import logger from '../lib/logger.js';
 
 // Mock the logger
 vi.mock('../lib/logger', () => ({
@@ -56,7 +56,7 @@ describe('EmailTemplateService', () => {
     });
 
     it('should log to console in demo mode', async () => {
-      const { env } = await import('../lib/env');
+      const { env } = await import('../lib/env.js');
       env.DEMO_MODE = true;
 
       const data: TemplateData = {

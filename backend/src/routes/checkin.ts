@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { ZodError } from 'zod';
-import { checkIn } from '../services/timer-service';
-import { checkinSchema } from '../types/schemas';
-import { AppError, ErrorCodes } from '../types/errors';
-import { authMiddleware } from '../middleware/auth-middleware';
-import logger from '../lib/logger';
+import { checkIn } from '../services/timer-service.js';
+import { checkinSchema } from '../types/schemas.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { authMiddleware } from '../middleware/auth-middleware.js';
+import logger from '../lib/logger.js';
 
 const router = new Hono();
 

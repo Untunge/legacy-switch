@@ -1,14 +1,14 @@
 import bcrypt from 'bcryptjs';
-import { db } from '../db';
-import { users, capsules, timers, contacts } from '../db/schema';
+import { db } from '../db/index.js';
+import { users, capsules, timers, contacts } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 import {
   generateId,
   hashToken,
   generateRandomToken,
-} from '../lib/crypto-utils';
-import logger from '../lib/logger';
-import { env } from '../lib/env';
+} from '../lib/crypto-utils.js';
+import logger from '../lib/logger.js';
+import { env } from '../lib/env.js';
 
 /**
  * Demo Account Service

@@ -1,6 +1,6 @@
 import { Context } from 'hono';
-import { AppError, ErrorCodes } from '../types/errors';
-import { hashIP } from '../lib/crypto-utils';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { hashIP } from '../lib/crypto-utils.js';
 
 /**
  * Rate limiting middleware

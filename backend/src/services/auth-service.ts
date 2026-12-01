@@ -1,12 +1,12 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { db } from '../db';
-import { users, auditLog } from '../db/schema';
+import { db } from '../db/index.js';
+import { users, auditLog } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { env } from '../lib/env';
-import { AppError, ErrorCodes } from '../types/errors';
-import { generateId, generateAuditHash } from '../lib/crypto-utils';
-import logger from '../lib/logger';
+import { env } from '../lib/env.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { generateId, generateAuditHash } from '../lib/crypto-utils.js';
+import logger from '../lib/logger.js';
 
 /**
  * Authentication service

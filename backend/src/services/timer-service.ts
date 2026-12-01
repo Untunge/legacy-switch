@@ -1,11 +1,11 @@
-import { db } from '../db';
-import { timers, capsules, emailQueue, users } from '../db/schema';
+import { db } from '../db/index.js';
+import { timers, capsules, emailQueue, users } from '../db/schema.js';
 import { eq, and, lte } from 'drizzle-orm';
-import { AppError, ErrorCodes } from '../types/errors';
-import { generateId } from '../lib/crypto-utils';
-import { logEvent } from './audit-service';
-import { env } from '../lib/env';
-import logger from '../lib/logger';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { generateId } from '../lib/crypto-utils.js';
+import { logEvent } from './audit-service.js';
+import { env } from '../lib/env.js';
+import logger from '../lib/logger.js';
 
 /**
  * Timer service
@@ -296,7 +296,7 @@ async function queueWarningEmail(
 async function queueReleaseNotificationEmail(capsuleId: string): Promise<void> {
   // Generate one-time release links for each contact and queue
   // their notification emails (task 47)
-  const { releaseToContacts } = await import('./contact-service');
+  const { releaseToContacts } = await import('./contact-service.js');
   await releaseToContacts(capsuleId);
 }
 

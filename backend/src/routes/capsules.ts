@@ -6,13 +6,13 @@ import {
   listCapsules,
   updateCapsule,
   deleteCapsule,
-} from '../services/capsule-service';
-import { initializeTimer } from '../services/timer-service';
-import { getAuditLog } from '../services/audit-service';
-import { createCapsuleSchema, updateCapsuleSchema } from '../types/schemas';
-import { AppError, ErrorCodes } from '../types/errors';
-import { authMiddleware } from '../middleware/auth-middleware';
-import logger from '../lib/logger';
+} from '../services/capsule-service.js';
+import { initializeTimer } from '../services/timer-service.js';
+import { getAuditLog } from '../services/audit-service.js';
+import { createCapsuleSchema, updateCapsuleSchema } from '../types/schemas.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { authMiddleware } from '../middleware/auth-middleware.js';
+import logger from '../lib/logger.js';
 
 const router = new Hono();
 

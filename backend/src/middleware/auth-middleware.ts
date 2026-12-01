@@ -1,7 +1,7 @@
 import { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { verifyJWT } from '../services/auth-service';
-import { AppError, ErrorCodes } from '../types/errors';
+import { verifyJWT } from '../services/auth-service.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
 
 /**
  * Authentication middleware

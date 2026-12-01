@@ -3,10 +3,10 @@ import { ZodError } from 'zod';
 import {
   validateReleaseLink,
   confirmReleaseAccess,
-} from '../services/release-service';
-import { releasePreviewSchema } from '../types/schemas';
-import { AppError, ErrorCodes } from '../types/errors';
-import logger from '../lib/logger';
+} from '../services/release-service.js';
+import { releasePreviewSchema } from '../types/schemas.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import logger from '../lib/logger.js';
 
 const router = new Hono();
 

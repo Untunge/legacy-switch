@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { db } from '../db';
-import { users, capsules, timers, contacts } from '../db/schema';
+import { db } from '../db/index.js';
+import { users, capsules, timers, contacts } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { initializeDemoAccount } from './demo-account-service';
-import { env } from '../lib/env';
+import { initializeDemoAccount } from './demo-account-service.js';
+import { env } from '../lib/env.js';
 
 /**
  * Test for Task 43: Demo account initialization

@@ -1,8 +1,8 @@
-import { db } from '../db';
-import { emailQueue } from '../db/schema';
+import { db } from '../db/index.js';
+import { emailQueue } from '../db/schema.js';
 import { eq, isNull } from 'drizzle-orm';
-import { env } from '../lib/env';
-import logger from '../lib/logger';
+import { env } from '../lib/env.js';
+import logger from '../lib/logger.js';
 
 /**
  * Email service

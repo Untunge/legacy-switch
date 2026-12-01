@@ -1,10 +1,10 @@
-import { db } from '../db';
-import { capsules, timers } from '../db/schema';
+import { db } from '../db/index.js';
+import { capsules, timers } from '../db/schema.js';
 import { eq, and } from 'drizzle-orm';
-import { AppError, ErrorCodes } from '../types/errors';
-import { generateId } from '../lib/crypto-utils';
-import { logEvent } from './audit-service';
-import logger from '../lib/logger';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { generateId } from '../lib/crypto-utils.js';
+import { logEvent } from './audit-service.js';
+import logger from '../lib/logger.js';
 
 /**
  * Capsule service

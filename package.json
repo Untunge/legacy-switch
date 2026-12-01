@@ -13,7 +13,8 @@
     "build": "npm run build -w frontend && npm run build -w backend",
     "lint": "npm run lint -w frontend && npm run lint -w backend",
     "type-check": "npm run type-check -w frontend && npm run type-check -w backend",
-    "test": "npm run test -w frontend && npm run test -w backend"
+    "test": "npm run test -w frontend && npm run test -w backend",
+    "start": "npm -w backend run start"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

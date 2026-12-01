@@ -4,17 +4,17 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger as honoLogger } from 'hono/logger';
 import * as cron from 'node-cron';
-import { env, validateEnv } from './lib/env';
-import logger from './lib/logger';
-import { errorHandler } from './middleware/error-handler';
-import { runTimerJobs } from './services/timer-service';
-import { runEmailJobs } from './services/email-service';
-import { initializeDemoAccount } from './services/demo-account-service';
-import authRoutes from './routes/auth';
-import capsuleRoutes from './routes/capsules';
-import checkinRoutes from './routes/checkin';
-import contactRoutes from './routes/contacts';
-import releaseRoutes from './routes/releases';
+import { env, validateEnv } from './lib/env.js';
+import logger from './lib/logger.js';
+import { errorHandler } from './middleware/error-handler.js';
+import { runTimerJobs } from './services/timer-service.js';
+import { runEmailJobs } from './services/email-service.js';
+import { initializeDemoAccount } from './services/demo-account-service.js';
+import authRoutes from './routes/auth.js';
+import capsuleRoutes from './routes/capsules.js';
+import checkinRoutes from './routes/checkin.js';
+import contactRoutes from './routes/contacts.js';
+import releaseRoutes from './routes/releases.js';
 
 // Validate environment variables
 validateEnv();

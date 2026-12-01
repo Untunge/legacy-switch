@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import { setCookie, deleteCookie } from 'hono/cookie';
 import { ZodError } from 'zod';
-import { signup, login } from '../services/auth-service';
-import { signupSchema, loginSchema } from '../types/schemas';
-import { AppError, ErrorCodes } from '../types/errors';
-import { rateLimitLogin } from '../middleware/rate-limiter';
-import { authMiddleware } from '../middleware/auth-middleware';
-import { hashIP } from '../lib/crypto-utils';
-import logger from '../lib/logger';
+import { signup, login } from '../services/auth-service.js';
+import { signupSchema, loginSchema } from '../types/schemas.js';
+import { AppError, ErrorCodes } from '../types/errors.js';
+import { rateLimitLogin } from '../middleware/rate-limiter.js';
+import { authMiddleware } from '../middleware/auth-middleware.js';
+import { hashIP } from '../lib/crypto-utils.js';
+import logger from '../lib/logger.js';
 
 const router = new Hono();
 

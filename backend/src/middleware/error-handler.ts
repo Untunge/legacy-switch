@@ -1,6 +1,6 @@
 import { Context } from 'hono';
-import { AppError, ErrorCodes } from '../types';
-import logger from '../lib/logger';
+import { AppError, ErrorCodes } from '../types/index.js';
+import logger from '../lib/logger.js';
 
 /**
  * Error handling middleware
