@@ -287,14 +287,14 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - decrypt(ciphertext, passphrase, salt, nonce) returns plaintext; throws on auth tag failure
   - Round-trip property verified
 
-- [-] 39. Integrate encryption into capsule creation/editing
+- [x] 39. Integrate encryption into capsule creation/editing
   - Requirement Coverage: Req 2, Req 3, Req 4, Req 30
   - Dependencies: Blocked by Tasks 38 and Task 30
   - On form submit: encrypt plaintext in browser with PBKDF2+AES-GCM
   - Backend receives: ciphertext, salt, nonce, contentHash only
   - On edit: decrypt ciphertext in browser for display
 
-- [-] 40. Integrate encryption into release link decryption
+- [x] 40. Integrate encryption into release link decryption
   - Requirement Coverage: Req 9, Req 30
   - Dependencies: Blocked by Tasks 38 and Task 32
   - Contact submits passphrase; frontend derives key using stored salt
@@ -308,7 +308,7 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - Each template renders with dynamic data; includes clear call-to-action
   - Demo mode logs email content to console with [DEMO] prefix
 
-- [-] 42. Implement contact-specific passphrase hashing and verification
+- [x] 42. Implement contact-specific passphrase hashing and verification
   - Requirement Coverage: Req 8, Req 29
   - Dependencies: Blocked by Tasks 19 and Task 32
   - Contact passphrase hashed with bcrypt (12+ rounds) on server
@@ -321,7 +321,7 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - On backend startup (DEMO_MODE=true): create "judge@demo.local" / "demo"
   - Pre-populate 3 capsules: ACTIVE (50%), GRACE_PERIOD (1min), RELEASED (accessed)
 
-- [-] 44. Implement timer acceleration for demo mode (1000x)
+- [x] 44. Implement timer acceleration for demo mode (1000x)
   - Requirement Coverage: Req 18
   - Dependencies: Blocked by Task 43
   - DEMO_TIMER_MULTIPLIER=1000 controls acceleration
@@ -334,33 +334,33 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - Log to console: "[DEMO] Email Send Event" with recipient, type, subject, body preview
   - Demo mode prevents any real SMTP calls
 
-- [ ] 46. Implement Contact form in Capsule form UI
+- [x] 46. Implement Contact form in Capsule form UI
   - Requirement Coverage: Req 8
   - Dependencies: Blocked by Task 30
   - Add Contact form with fields: email, name (optional), passphrase
   - Email validated; passphrase validated 8+ chars
   - Contact list displays all assigned contacts with remove options
 
-- [~] 47. Implement contact removal and access confirmation emails
+- [x] 47. Implement contact removal and access confirmation emails
   - Requirement Coverage: Req 8, Req 10
   - Dependencies: Blocked by Tasks 19 and Task 46
   - removeContact backend: delete contact and invalidate any existing tokens
   - Access confirmation email sent to original user when contact opens capsule
 
-- [~] 48. Implement timer urgency display and candle metaphor animation
+- [x] 48. Implement timer urgency display and candle metaphor animation
   - Requirement Coverage: Req 11, Req 12
   - Dependencies: Blocked by Tasks 29 and Task 35
   - Timer component with candle metaphor visual
   - Flame height proportional to time remaining (100% → 0%)
   - Color transitions: gold (ACTIVE) → orange (GRACE_PERIOD) → extinguished (RELEASED)
 
-- [~] 49. Implement check-in history with privacy-preserving timestamps
+- [x] 49. Implement check-in history with privacy-preserving timestamps
   - Requirement Coverage: Req 17, Req 16
   - Dependencies: Blocked by Tasks 24 and Task 29
   - Display last 5 check-ins with rounded timestamps (1-hour precision)
   - "View Full History" link shows all check-ins (paginated)
 
-- [~] 50. Checkpoint - Encryption, email, demo, contacts fully integrated
+- [x] 50. Checkpoint - Encryption, email, demo, contacts fully integrated
   - Requirement Coverage: Req 2-10, 18
   - Dependencies: Blocked by Tasks 38-49
   - Verify capsules encrypt/decrypt correctly, email sends, demo mode works

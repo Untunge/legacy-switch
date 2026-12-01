@@ -139,4 +139,29 @@ describe('WebCrypto utilities', () => {
     const hash = await sha256('');
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
   });
+
+  it('should round-trip the stored ciphertext:nonce:salt format used by CapsuleFormPage and ReleasePreviewPage', async () => {
+    const plaintext = 'Legacy Switch capsule content for edit-mode decrypt';
+    const passphrase = 'correct horse battery staple';
+
+    // Encrypt (as the form does on save)
+    const encrypted = await encrypt(plaintext, passphrase);
+    const stored = `${encrypted.ciphertext}:${encrypted.nonce}:${encrypted.salt}`;
+    const contentHash = await sha256(plaintext);
+    expect(contentHash).toMatch(/^[0-9a-f]{64}$/);
+
+    // Split on ':' exactly like CapsuleFormPage.handleDecrypt and
+    // ReleasePreviewPage, then decrypt (as the edit/release pages do)
+    const parts = stored.split(':');
+    expect(parts.length).toBe(3);
+    const [ciphertext, nonce, salt] = parts;
+
+    const decrypted = await decrypt(ciphertext, passphrase, salt, nonce);
+    expect(decrypted).toBe(plaintext);
+
+    // Wrong passphrase must fail
+    await expect(
+      decrypt(ciphertext, 'wrong-passphrase', salt, nonce)
+    ).rejects.toThrow();
+  });
 });

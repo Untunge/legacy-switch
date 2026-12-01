@@ -1,15 +1,25 @@
 import bcrypt from 'bcryptjs';
 import { db } from '../db';
-import { releaseLinks, contacts, capsules } from '../db/schema';
+import {
+  releaseLinks,
+  contacts,
+  capsules,
+  users,
+  emailQueue,
+} from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { AppError, ErrorCodes } from '../types/errors';
-import { hashToken } from '../lib/crypto-utils';
+import { generateId, hashToken } from '../lib/crypto-utils';
+import { logEvent } from './audit-service';
 import logger from '../lib/logger';
 
 /**
  * Release service
  * Design.md: Release link validation, capsule access, one-time tokens
  */
+
+const MAX_FAILED_ATTEMPTS = 10;
+const LOCK_DURATION_MINUTES = 15;
 
 /**
  * Task 17: Validate release link and get capsule preview
@@ -73,18 +83,59 @@ export async function validateReleaseLink(
 
   const contact = contactRow[0];
 
-  // Verify passphrase with constant-time comparison
+  // Task 42: Lock verification for 15 minutes after 10 consecutive
+  // failed passphrase attempts
+  if (contact.lockedUntil && contact.lockedUntil > new Date()) {
+    throw new AppError(
+      ErrorCodes.RELEASE_LINK_INVALID,
+      'Too many failed passphrase attempts. Verification is locked. Try again later.',
+      423
+    );
+  }
+
+  // Verify passphrase with constant-time comparison (bcrypt)
   const passphraseMatch = await bcrypt.compare(
     passphrase,
     contact.passphraseHash
   );
 
   if (!passphraseMatch) {
+    const failedAttempts = (contact.failedAttempts || 0) + 1;
+
+    if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
+      await db
+        .update(contacts)
+        .set({
+          failedAttempts,
+          lockedUntil: new Date(Date.now() + LOCK_DURATION_MINUTES * 60 * 1000),
+        })
+        .where(eq(contacts.id, contact.id));
+
+      throw new AppError(
+        ErrorCodes.RELEASE_LINK_INVALID,
+        'Too many failed passphrase attempts. Verification is locked for 15 minutes.',
+        429
+      );
+    }
+
+    await db
+      .update(contacts)
+      .set({ failedAttempts })
+      .where(eq(contacts.id, contact.id));
+
     throw new AppError(
       ErrorCodes.RELEASE_LINK_INVALID,
       'Invalid passphrase',
       401
     );
+  }
+
+  // Task 42: Reset the failure counter on success
+  if (contact.failedAttempts || contact.lockedUntil) {
+    await db
+      .update(contacts)
+      .set({ failedAttempts: 0, lockedUntil: null })
+      .where(eq(contacts.id, contact.id));
   }
 
   // Get capsule
@@ -104,6 +155,13 @@ export async function validateReleaseLink(
     { capsuleId, contactEmail: contact.email },
     'Release link validated'
   );
+
+  await logEvent({
+    action: 'release_view',
+    resourceType: 'release',
+    resourceId: capsuleId,
+    details: { contactId: contact.id, contactEmail: contact.email },
+  });
 
   return {
     id: capsule.id,
@@ -164,14 +222,58 @@ export async function confirmReleaseAccess(
     .limit(1);
 
   if (contactRow.length > 0) {
+    const contact = contactRow[0];
     await db
       .update(contacts)
       .set({
         released: true,
         releasedAt: new Date(),
       })
-      .where(eq(contacts.id, link.contactId));
+      .where(eq(contacts.id, contact.id));
+
+    // Task 47: Queue ACCESS_CONFIRMATION email to the capsule owner
+    const capsuleRow = await db
+      .select()
+      .from(capsules)
+      .where(eq(capsules.id, capsuleId))
+      .limit(1);
+
+    if (capsuleRow.length > 0) {
+      const ownerRow = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, capsuleRow[0].userId))
+        .limit(1);
+
+      if (ownerRow.length > 0) {
+        await db.insert(emailQueue).values({
+          id: generateId(),
+          toEmail: ownerRow[0].email,
+          subject: `Alert: Your Capsule '${capsuleRow[0].title}' Was Accessed`,
+          bodyType: 'access_confirmation',
+          bodyData: {
+            // ACCESS_CONFIRMATION template data shape
+            userName: ownerRow[0].email,
+            capsuleName: capsuleRow[0].title,
+            contactName: contact.name || contact.email,
+            accessedAt: new Date().toISOString(),
+            contactEmail: contact.email,
+          },
+          sentAt: null,
+          failureReason: null,
+          retryCount: 0,
+          createdAt: new Date(),
+        });
+      }
+    }
   }
+
+  await logEvent({
+    action: 'capsule_access',
+    resourceType: 'release',
+    resourceId: capsuleId,
+    details: { contactId: link.contactId },
+  });
 
   logger.info({ capsuleId }, 'Release link accessed and marked as used');
 }

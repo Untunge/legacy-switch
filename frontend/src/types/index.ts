@@ -57,11 +57,12 @@ export interface Capsule {
   id: string;
   title: string;
   description?: string;
-  encryptedContent: string; // Base64 or plaintext for Phase 3
+  encryptedContent: string; // "ciphertext:nonce:salt" (hex)
   contentHash: string;
   createdAt: string;
   updatedAt: string;
   releasedAt?: string;
+  timer?: CapsuleTimerSummary | null;
 }
 
 export interface Timer {
@@ -74,6 +75,15 @@ export interface Timer {
   state: 'active' | 'grace_period' | 'released';
   warned7Days: boolean;
   warned3Days: boolean;
+}
+
+/** Timer data returned by the capsule list endpoint */
+export interface CapsuleTimerSummary {
+  interval: 'day' | 'week' | 'month';
+  status: 'active' | 'grace_period' | 'released';
+  nextReleaseAt: string;
+  lastCheckinAt?: string | null;
+  graceEndsAt?: string | null;
 }
 
 export interface Contact {
@@ -97,7 +107,7 @@ export interface AuditLogEntry {
 }
 
 export interface CapsuleWithTimer extends Capsule {
-  timer?: Timer;
+  timer?: CapsuleTimerSummary;
 }
 
 export type TimerInterval = 'daily' | 'weekly' | 'monthly';

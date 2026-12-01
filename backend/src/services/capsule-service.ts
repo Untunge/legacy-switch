@@ -3,6 +3,7 @@ import { capsules, timers } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { AppError, ErrorCodes } from '../types/errors';
 import { generateId } from '../lib/crypto-utils';
+import { logEvent } from './audit-service';
 import logger from '../lib/logger';
 
 /**
@@ -38,6 +39,14 @@ export async function createCapsule(
 
   logger.info({ userId, capsuleId, title }, 'Capsule created');
 
+  await logEvent({
+    userId,
+    action: 'capsule_create',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { title },
+  });
+
   return {
     id: capsuleId,
     title,
@@ -71,7 +80,24 @@ export async function getCapsule(
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function listCapsules(userId: string): Promise<any[]> {
-  return db.select().from(capsules).where(eq(capsules.userId, userId));
+  const rows = await db
+    .select({ capsule: capsules, timer: timers })
+    .from(capsules)
+    .leftJoin(timers, eq(timers.capsuleId, capsules.id))
+    .where(eq(capsules.userId, userId));
+
+  return rows.map((row) => ({
+    ...row.capsule,
+    timer: row.timer
+      ? {
+          interval: row.timer.interval,
+          status: row.timer.status,
+          nextReleaseAt: row.timer.nextReleaseAt,
+          lastCheckinAt: row.timer.lastCheckinAt,
+          graceEndsAt: row.timer.graceEndsAt,
+        }
+      : null,
+  }));
 }
 
 /**
@@ -124,6 +150,14 @@ export async function updateCapsule(
 
   logger.info({ userId, capsuleId }, 'Capsule updated');
 
+  await logEvent({
+    userId,
+    action: 'capsule_update',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { title: updateData.title || capsule.title },
+  });
+
   return { ...capsule, ...updateData };
 }
 
@@ -134,10 +168,18 @@ export async function deleteCapsule(
   userId: string,
   capsuleId: string
 ): Promise<void> {
-  // Verify ownership
-  await getCapsule(userId, capsuleId);
+  // Verify ownership (and capture for audit details)
+  const capsule = await getCapsule(userId, capsuleId);
 
   await db.delete(capsules).where(eq(capsules.id, capsuleId));
 
   logger.info({ userId, capsuleId }, 'Capsule deleted');
+
+  await logEvent({
+    userId,
+    action: 'capsule_delete',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { title: capsule.title },
+  });
 }

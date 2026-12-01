@@ -20,7 +20,9 @@ type AuditAction =
   | 'contact_add'
   | 'contact_remove'
   | 'release_trigger'
-  | 'release_view';
+  | 'release_view'
+  | 'timer_grace_period'
+  | 'timer_released';
 type AuditResourceType = 'user' | 'capsule' | 'timer' | 'contact' | 'release';
 
 export interface AuditEvent {
@@ -74,6 +76,10 @@ export async function logEvent(event: AuditEvent): Promise<void> {
 /**
  * Task 25: Get audit log for capsule
  * Returns entries with tamper detection
+ *
+ * The hash chain is global (each entry hashes the previous entry's
+ * chain hash, regardless of capsule), so verification looks up each
+ * capsule entry's global predecessor.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getAuditLog(capsuleId: string): Promise<any[]> {
@@ -83,10 +89,22 @@ export async function getAuditLog(capsuleId: string): Promise<any[]> {
     .from(auditLog)
     .where(eq(auditLog.resourceId, capsuleId));
 
-  // Verify hash chain integrity
-  let previousHash: string | null = null;
+  // Fetch the full chain (id + chain hash only) to find predecessors
+  const allEntries = await db
+    .select({ id: auditLog.id, hashOfPrevious: auditLog.hashOfPrevious })
+    .from(auditLog)
+    .orderBy(auditLog.timestamp);
+
+  const positionById = new Map(
+    allEntries.map((entry, index) => [entry.id, index])
+  );
+
   const result = entries.map((entry) => {
-    // Recompute expected hash
+    // Recompute expected hash using the global predecessor's chain hash
+    const globalIndex = positionById.get(entry.id) ?? 0;
+    const previousHash =
+      globalIndex > 0 ? allEntries[globalIndex - 1].hashOfPrevious : null;
+
     const eventData: Record<string, unknown> = {
       action: entry.action,
     };
@@ -111,8 +129,6 @@ export async function getAuditLog(capsuleId: string): Promise<any[]> {
         'Audit log tampering detected!'
       );
     }
-
-    previousHash = entry.hashOfPrevious;
 
     return { ...entry, tampered };
   });

@@ -3,6 +3,8 @@ import { timers, capsules, emailQueue, users } from '../db/schema';
 import { eq, and, lte } from 'drizzle-orm';
 import { AppError, ErrorCodes } from '../types/errors';
 import { generateId } from '../lib/crypto-utils';
+import { logEvent } from './audit-service';
+import { env } from '../lib/env';
 import logger from '../lib/logger';
 
 /**
@@ -27,6 +29,16 @@ function getIntervalMs(interval: TimerInterval): number {
 }
 
 /**
+ * Task 44: Apply DEMO_TIMER_MULTIPLIER when demo mode is enabled.
+ * Production (DEMO_MODE=false) durations are unchanged.
+ */
+function getScaledDurationMs(ms: number): number {
+  if (!env.DEMO_MODE) return ms;
+  const multiplier = parseInt(env.DEMO_TIMER_MULTIPLIER, 10) || 1000;
+  return Math.max(1, Math.round(ms / multiplier));
+}
+
+/**
  * Task 14: Initialize timer for new capsule
  */
 export async function initializeTimer(
@@ -35,7 +47,9 @@ export async function initializeTimer(
 ): Promise<any> {
   const timerId = generateId();
   const now = new Date();
-  const nextReleaseAt = new Date(now.getTime() + getIntervalMs(interval));
+  const nextReleaseAt = new Date(
+    now.getTime() + getScaledDurationMs(getIntervalMs(interval))
+  );
 
   await db.insert(timers).values({
     id: timerId,
@@ -118,7 +132,9 @@ export async function checkIn(
   }
 
   const now = new Date();
-  const nextReleaseAt = new Date(now.getTime() + getIntervalMs(timer.interval));
+  const nextReleaseAt = new Date(
+    now.getTime() + getScaledDurationMs(getIntervalMs(timer.interval))
+  );
 
   // Update timer: extend nextRelease, reset graceEndsAt, return to ACTIVE
   await db
@@ -132,6 +148,14 @@ export async function checkIn(
     .where(eq(timers.id, timer.id));
 
   logger.info({ userId, capsuleId, nextReleaseAt }, 'Check-in successful');
+
+  await logEvent({
+    userId,
+    action: 'checkin',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { nextReleaseAt: nextReleaseAt.toISOString() },
+  });
 
   return { nextReleaseAt };
 }
@@ -151,7 +175,8 @@ export async function checkExpiredTimers(): Promise<void> {
 
   for (const timer of expiredTimers) {
     const graceEndsAt = new Date(
-      now.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000
+      now.getTime() +
+        getScaledDurationMs(GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000)
     );
 
     // Transition to GRACE_PERIOD
@@ -165,6 +190,13 @@ export async function checkExpiredTimers(): Promise<void> {
 
     // Queue warning email
     await queueWarningEmail(timer.capsuleId, 7);
+
+    await logEvent({
+      action: 'timer_grace_period',
+      resourceType: 'timer',
+      resourceId: timer.capsuleId,
+      details: { graceEndsAt: graceEndsAt.toISOString() },
+    });
 
     logger.info(
       { capsuleId: timer.capsuleId, graceEndsAt },
@@ -199,6 +231,13 @@ export async function checkGracePeriodExpired(): Promise<void> {
 
     // Queue release emails (will be sent by ContactService)
     await queueReleaseNotificationEmail(timer.capsuleId);
+
+    await logEvent({
+      action: 'timer_released',
+      resourceType: 'timer',
+      resourceId: timer.capsuleId,
+      details: { releasedAt: now.toISOString() },
+    });
 
     logger.info(
       { capsuleId: timer.capsuleId },
@@ -255,11 +294,10 @@ async function queueWarningEmail(
  * Queue release notification email
  */
 async function queueReleaseNotificationEmail(capsuleId: string): Promise<void> {
-  // This will be called by ContactService when generating release links
-  logger.info(
-    { capsuleId },
-    'Release notification will be queued by ContactService'
-  );
+  // Generate one-time release links for each contact and queue
+  // their notification emails (task 47)
+  const { releaseToContacts } = await import('./contact-service');
+  await releaseToContacts(capsuleId);
 }
 
 /**

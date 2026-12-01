@@ -1,16 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCapsules } from '../hooks/useCapsules';
+import { useContacts } from '../hooks/useContacts';
 import { encrypt, decrypt, sha256 } from '../lib/crypto';
+
+const API_URL = 'http://localhost:3001';
 
 interface CapsuleFormPageProps {
   mode: 'create' | 'edit';
 }
 
+interface PendingContact {
+  email: string;
+  name?: string;
+  passphrase: string;
+}
+
 const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { capsules, createCapsule, updateCapsule } = useCapsules();
+  const { capsules, createCapsuleAsync, updateCapsule } = useCapsules();
+  // In edit mode, the capsule already exists so contacts are managed directly
+  const {
+    contacts: existingContacts,
+    addContact,
+    removeContact,
+  } = useContacts(mode === 'edit' ? id : undefined);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [content, setContent] = useState('');
@@ -22,6 +37,12 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [decryptionKey, setDecryptionKey] = useState(''); // For edit mode
+  // Task 46: contacts collected while the capsule does not exist yet
+  const [pendingContacts, setPendingContacts] = useState<PendingContact[]>([]);
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPassphrase, setContactPassphrase] = useState('');
+  const [contactError, setContactError] = useState('');
 
   useEffect(() => {
     if (mode === 'edit' && id) {
@@ -46,18 +67,84 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
     if (!capsule) return;
 
     try {
-      const decrypted = await decrypt(
-        capsule.encryptedContent,
-        decryptionKey,
-        capsule.contentHash.substring(0, 32), // salt stored in hash field for MVP
-        capsule.contentHash.substring(32, 56) // nonce stored in hash field for MVP
-      );
+      // Task 39: encryptedContent is "ciphertext:nonce:salt" (hex).
+      // Split it and decrypt with the passphrase, reusing the stored
+      // salt and nonce — contentHash is a hash of the plaintext only.
+      const parts = capsule.encryptedContent.split(':');
+      if (parts.length !== 3) {
+        setError('Invalid capsule format');
+        return;
+      }
+      const [ciphertext, nonce, salt] = parts;
+
+      const decrypted = await decrypt(ciphertext, decryptionKey, salt, nonce);
       setContent(decrypted);
       setPassphrase(decryptionKey);
       setPassphraseConfirm(decryptionKey);
       setDecryptionKey('');
     } catch (err) {
       setError('Failed to decrypt. Wrong passphrase?');
+    }
+  };
+
+  /** Add a contact to the form (create mode: local; edit mode: via API) */
+  const handleAddContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setContactError('');
+
+    if (!contactEmail.includes('@')) {
+      setContactError('Valid email is required');
+      return;
+    }
+    if (contactPassphrase.length < 8) {
+      setContactError('Contact passphrase must be at least 8 characters');
+      return;
+    }
+
+    const contact = {
+      email: contactEmail.trim(),
+      name: contactName.trim() || undefined,
+      passphrase: contactPassphrase,
+    };
+
+    if (mode === 'edit' && id) {
+      try {
+        addContact(contact);
+        setContactEmail('');
+        setContactName('');
+        setContactPassphrase('');
+      } catch (err) {
+        setContactError('Failed to add contact');
+      }
+    } else {
+      setPendingContacts([...pendingContacts, contact]);
+      setContactEmail('');
+      setContactName('');
+      setContactPassphrase('');
+    }
+  };
+
+  /** Submit the pending contacts for a newly created capsule */
+  const submitContactsForCapsule = async (
+    capsuleId: string,
+    list: PendingContact[]
+  ) => {
+    for (const contact of list) {
+      try {
+        const response = await fetch(
+          `${API_URL}/capsules/${capsuleId}/contacts`,
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(contact),
+          }
+        );
+        if (!response.ok) throw new Error('Failed to add contact');
+      } catch (err) {
+        // Surface but do not block saving of the capsule itself
+        setError('Capsule saved, but a contact could not be added.');
+      }
     }
   };
 
@@ -85,12 +172,14 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         title,
         description,
         encryptedContent: `${encrypted.ciphertext}:${encrypted.nonce}:${encrypted.salt}`,
-        contentHash, // Now computed from plaintext
+        contentHash, // sha256 of the plaintext
         interval,
       };
 
       if (mode === 'create') {
-        createCapsule(capsuleData);
+        // Create the capsule first, then submit the collected contacts
+        const created = await createCapsuleAsync(capsuleData);
+        await submitContactsForCapsule(created.id, pendingContacts);
       } else if (id) {
         updateCapsule({ id, updates: capsuleData });
       }
@@ -102,6 +191,19 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
       setLoading(false);
     }
   };
+
+  const displayedContacts =
+    mode === 'edit'
+      ? existingContacts.map((c) => ({
+          id: c.id,
+          email: c.email,
+          name: c.name,
+        }))
+      : pendingContacts.map((c, i) => ({
+          id: `pending-${i}`,
+          email: c.email,
+          name: c.name,
+        }));
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -200,6 +302,7 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
             value={passphraseConfirm}
             onChange={(e) => setPassphraseConfirm(e.target.value)}
             required
+            minLength={8}
             className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
           />
         </div>
@@ -217,6 +320,86 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
+        </div>
+
+        {/* Task 46: Trusted contacts section */}
+        <div className="bg-gray-900 border border-gray-700 rounded p-4">
+          <h2 className="text-lg font-semibold text-purple-300 mb-2">
+            Trusted Contacts
+          </h2>
+          <p className="text-xs text-gray-400 mb-4">
+            Contacts receive a one-time release link when the timer expires.
+            They need the passphrase you share with them to open the capsule.
+          </p>
+
+          <form onSubmit={handleAddContact} className="space-y-2 mb-4">
+            <input
+              type="email"
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              placeholder="Contact email"
+              required
+              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
+            />
+            <input
+              type="text"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="Name (optional)"
+              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
+            />
+            <input
+              type="text"
+              value={contactPassphrase}
+              onChange={(e) => setContactPassphrase(e.target.value)}
+              placeholder="Contact passphrase (min 8 characters)"
+              minLength={8}
+              required
+              className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
+            />
+            {contactError && (
+              <div className="text-red-400 text-sm">{contactError}</div>
+            )}
+            <button
+              type="button"
+              onClick={handleAddContact}
+              className="px-4 py-2 bg-blue-700 hover:bg-blue-600 rounded font-medium transition"
+            >
+              Add Contact
+            </button>
+          </form>
+
+          {displayedContacts.length > 0 && (
+            <ul className="space-y-2">
+              {displayedContacts.map((c) => (
+                <li
+                  key={c.id}
+                  className="flex justify-between items-center bg-gray-700 rounded px-3 py-2"
+                >
+                  <span className="text-gray-100">
+                    {c.name ? `${c.name} — ` : ''}
+                    {c.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mode === 'edit') {
+                        removeContact(c.id);
+                      } else {
+                        const idx = parseInt(c.id.replace('pending-', ''), 10);
+                        setPendingContacts(
+                          pendingContacts.filter((_, i) => i !== idx)
+                        );
+                      }
+                    }}
+                    className="text-red-400 hover:text-red-300 text-sm"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {error && <div className="text-red-400 text-sm">{error}</div>}

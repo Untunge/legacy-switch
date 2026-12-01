@@ -1,6 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { db } from '../db';
-import { contacts, releaseLinks, capsules, emailQueue } from '../db/schema';
+import {
+  contacts,
+  releaseLinks,
+  capsules,
+  users,
+  emailQueue,
+} from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { AppError, ErrorCodes } from '../types/errors';
 import {
@@ -8,6 +14,7 @@ import {
   generateRandomToken,
   hashToken,
 } from '../lib/crypto-utils';
+import { logEvent } from './audit-service';
 import logger from '../lib/logger';
 
 /**
@@ -60,6 +67,14 @@ export async function addContact(
   });
 
   logger.info({ userId, capsuleId, email }, 'Contact added to capsule');
+
+  await logEvent({
+    userId,
+    action: 'contact_add',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { contactEmail: email, contactId },
+  });
 
   return {
     id: contactId,
@@ -121,9 +136,21 @@ export async function removeContact(
     throw new AppError(ErrorCodes.CONTACT_NOT_FOUND, 'Contact not found', 404);
   }
 
+  // Task 47: Invalidate any release links tied to this contact so
+  // outstanding one-time tokens die with the contact
+  await db.delete(releaseLinks).where(eq(releaseLinks.contactId, contactId));
+
   await db.delete(contacts).where(eq(contacts.id, contactId));
 
   logger.info({ userId, capsuleId, contactId }, 'Contact removed');
+
+  await logEvent({
+    userId,
+    action: 'contact_remove',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { contactId, contactEmail: contactRow[0].email },
+  });
 }
 
 /**
@@ -137,7 +164,7 @@ export async function releaseToContacts(capsuleId: string): Promise<void> {
     .from(contacts)
     .where(eq(contacts.capsuleId, capsuleId));
 
-  // Get capsule info
+  // Get capsule info with owner
   const capsuleRow = await db
     .select()
     .from(capsules)
@@ -146,7 +173,19 @@ export async function releaseToContacts(capsuleId: string): Promise<void> {
 
   if (capsuleRow.length === 0) return;
 
+  // Look up owner (for RELEASE template data)
+  const ownerRow = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, capsuleRow[0].userId))
+    .limit(1);
+
+  const ownerEmail = ownerRow.length > 0 ? ownerRow[0].email : 'capsule owner';
+
   for (const contact of capsuleContacts) {
+    // Skip contacts that already received their release
+    if (contact.released) continue;
+
     // Generate release link
     const token = generateRandomToken();
     const tokenHash = hashToken(token);
@@ -166,16 +205,20 @@ export async function releaseToContacts(capsuleId: string): Promise<void> {
       createdAt: new Date(),
     });
 
-    // Queue notification email
+    // Queue notification email (RELEASE template data shape)
     await db.insert(emailQueue).values({
       id: generateId(),
       toEmail: contact.email,
-      subject: 'Legacy information released',
+      subject: `Your Legacy Capsule: ${capsuleRow[0].title} Has Been Released`,
       bodyType: 'release_notification',
       bodyData: {
-        capsuleTitle: capsuleRow[0].title,
-        releaseLink: `https://legacy-switch.local/releases/${capsuleId}?token=${token}`,
-        expiresAt: releaseLinkExpiry.toISOString(),
+        userName: ownerEmail,
+        capsuleName: capsuleRow[0].title,
+        contactName: contact.name || contact.email,
+        releaseUrl: `https://legacy-switch.local/releases/${capsuleId}?token=${token}`,
+        // The passphrase is shared with the contact by the owner out of
+        // band; it is never stored in plaintext on the server.
+        passphrase: '(shared with you separately by the capsule owner)',
       },
       sentAt: null,
       failureReason: null,
@@ -188,4 +231,13 @@ export async function releaseToContacts(capsuleId: string): Promise<void> {
       'Release link generated and notification queued'
     );
   }
+
+  await logEvent({
+    action: 'release_trigger',
+    resourceType: 'release',
+    resourceId: capsuleId,
+    details: {
+      contactsNotified: capsuleContacts.filter((c) => !c.released).length,
+    },
+  });
 }

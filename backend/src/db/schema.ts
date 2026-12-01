@@ -103,6 +103,8 @@ export const contacts = sqliteTable(
     passphraseHash: text('passphrase_hash').notNull(),
     released: integer('released', { mode: 'boolean' }).notNull().default(false),
     releasedAt: integer('released_at', { mode: 'timestamp' }),
+    failedAttempts: integer('failed_attempts').notNull().default(0),
+    lockedUntil: integer('locked_until', { mode: 'timestamp' }),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -158,6 +160,8 @@ export const auditLog = sqliteTable(
         'contact_remove',
         'release_trigger',
         'release_view',
+        'timer_grace_period',
+        'timer_released',
       ],
     }).notNull(),
     resourceType: text('resource_type', {
@@ -189,7 +193,12 @@ export const emailQueue = sqliteTable(
     toEmail: text('to_email').notNull(),
     subject: text('subject').notNull(),
     bodyType: text('body_type', {
-      enum: ['warning_7days', 'warning_3days', 'release_notification'],
+      enum: [
+        'warning_7days',
+        'warning_3days',
+        'release_notification',
+        'access_confirmation',
+      ],
     }).notNull(),
     bodyData: text('body_data', { mode: 'json' }).notNull(),
     sentAt: integer('sent_at', { mode: 'timestamp' }),

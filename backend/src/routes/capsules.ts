@@ -28,7 +28,7 @@ router.post('/', async (c) => {
     const userId = (c as any).get('userId') as string;
     const body = await c.req.json();
 
-    const { title, encryptedContent, contentHash } =
+    const { title, encryptedContent, contentHash, interval } =
       createCapsuleSchema.parse(body);
 
     // Create capsule
@@ -39,8 +39,8 @@ router.post('/', async (c) => {
       contentHash
     );
 
-    // Initialize timer with default interval (day)
-    await initializeTimer(capsule.id, 'day');
+    // Initialize timer with the chosen interval (default: day)
+    await initializeTimer(capsule.id, interval || 'day');
 
     return c.json(
       {

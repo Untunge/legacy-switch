@@ -2,15 +2,36 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useCapsules } from '../hooks/useCapsules';
 import { formatDistanceToNow } from 'date-fns';
+import CandleTimer from '../components/CandleTimer';
+import type { Capsule } from '../types';
+
+/**
+ * Gap 2 (Requirement 11): Sort capsules by urgency — soonest
+ * nextReleaseAt first, released capsules last.
+ */
+function urgencyScore(capsule: Capsule): number {
+  const timer = capsule.timer;
+  if (!timer) return Number.MAX_SAFE_INTEGER - 1;
+  if (timer.status === 'released') return Number.MAX_SAFE_INTEGER;
+  const nextRelease = new Date(timer.nextReleaseAt).getTime();
+  if (Number.isNaN(nextRelease)) return Number.MAX_SAFE_INTEGER - 1;
+  // Grace period capsules are the most urgent (already past release time)
+  if (timer.status === 'grace_period' || nextRelease < Date.now()) return 0;
+  return nextRelease;
+}
 
 const DashboardPage: React.FC = () => {
   const { capsules, isLoading } = useCapsules();
 
   if (isLoading) return <div className="text-center py-8">Loading...</div>;
 
-  const sorted = [...capsules].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  const sorted = [...capsules].sort((a, b) => {
+    const diff = urgencyScore(a) - urgencyScore(b);
+    // Stable tie-breaker: newest created first
+    return diff !== 0
+      ? diff
+      : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 
   return (
     <div>
@@ -55,6 +76,9 @@ const DashboardPage: React.FC = () => {
                       addSuffix: true,
                     })}
                   </p>
+                </div>
+                <div className="mx-4">
+                  <CandleTimer timer={capsule.timer} />
                 </div>
                 <div className="flex gap-2">
                   <Link

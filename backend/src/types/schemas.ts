@@ -31,6 +31,7 @@ export const createCapsuleSchema = z.object({
     .max(255, 'Title must not exceed 255 characters'),
   encryptedContent: z.string().min(1, 'Encrypted content is required'),
   contentHash: z.string().min(1, 'Content hash is required'),
+  interval: z.enum(['day', 'week', 'month']).optional().default('day'),
 });
 
 export const updateCapsuleSchema = z.object({
@@ -53,7 +54,7 @@ export const checkinSchema = z.object({
 
 // Contact schemas
 export const addContactSchema = z.object({
-  capsuleId: z.string().min(1, 'Capsule ID is required'),
+  capsuleId: z.string().min(1).optional(),
   email: emailSchema,
   name: z.string().max(255, 'Name must not exceed 255 characters').optional(),
   passphrase: z

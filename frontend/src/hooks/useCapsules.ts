@@ -3,6 +3,18 @@ import { Capsule, CapsuleListResponse, CapsuleResponse } from '../types';
 
 const API_URL = 'http://localhost:3001';
 
+/** Map UI interval labels to the backend timer interval values */
+const INTERVAL_MAP: Record<string, 'day' | 'week' | 'month'> = {
+  daily: 'day',
+  weekly: 'week',
+  monthly: 'month',
+};
+
+/** Payload for creating a capsule (timer interval uses UI labels) */
+export type CreateCapsulePayload = Partial<Capsule> & {
+  interval?: 'daily' | 'weekly' | 'monthly';
+};
+
 export const useCapsules = () => {
   const queryClient = useQueryClient();
 
@@ -19,12 +31,17 @@ export const useCapsules = () => {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (capsule: Partial<Capsule>) => {
+    mutationFn: async (capsule: CreateCapsulePayload) => {
+      const { interval, ...rest } = capsule;
+      const body = {
+        ...rest,
+        interval: INTERVAL_MAP[interval || 'weekly'] || 'day',
+      };
       const response = await fetch(`${API_URL}/capsules`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(capsule),
+        body: JSON.stringify(body),
       });
       if (!response.ok) throw new Error('Failed to create capsule');
       const json = (await response.json()) as CapsuleResponse;
@@ -76,6 +93,7 @@ export const useCapsules = () => {
     isLoading,
     error: error instanceof Error ? error.message : null,
     createCapsule: createMutation.mutate,
+    createCapsuleAsync: createMutation.mutateAsync,
     updateCapsule: updateMutation.mutate,
     deleteCapsule: deleteMutation.mutate,
   };
