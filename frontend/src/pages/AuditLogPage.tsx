@@ -11,7 +11,7 @@ const AuditLogPage: React.FC = () => {
     queryKey: ['auditLog', id],
     queryFn: async () => {
       const response = await fetch(
-        `http://localhost:3001/capsules/${id}/audit`,
+        `${import.meta.env.VITE_API_URL ?? ''}/capsules/${id}/audit`,
         {
           credentials: 'include',
         }

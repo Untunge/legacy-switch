@@ -23,7 +23,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const response = await fetch('http://localhost:3001/auth/session', {
+        const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/session`, {
           credentials: 'include',
         });
         if (response.ok) {
@@ -43,7 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const login = async (email: string, password: string) => {
     setError(null);
     try {
-      const response = await fetch('http://localhost:3001/auth/login', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/login`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -67,7 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const signup = async (email: string, password: string) => {
     setError(null);
     try {
-      const response = await fetch('http://localhost:3001/auth/signup', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/signup`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -90,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = async () => {
     try {
-      await fetch('http://localhost:3001/auth/logout', {
+      await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });

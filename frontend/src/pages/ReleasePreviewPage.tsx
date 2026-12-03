@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useSearchParams, useParams } from 'react-router-dom';
 import { decrypt } from '../lib/crypto';
 
-const API_URL = 'http://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 interface CapsulePreview {
   id: string;

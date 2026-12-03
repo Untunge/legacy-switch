@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Capsule, CapsuleListResponse, CapsuleResponse } from '../types';
 
-const API_URL = 'http://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 /** Map UI interval labels to the backend timer interval values */
 const INTERVAL_MAP: Record<string, 'day' | 'week' | 'month'> = {

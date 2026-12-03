@@ -7,7 +7,7 @@ import { useContacts } from '../hooks/useContacts';
 import CandleTimer from '../components/CandleTimer';
 import { AuditLogResponse, AuditLogEntry } from '../types';
 
-const API_URL = 'http://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 /**
  * Task 49: Round a timestamp to 1-hour precision for

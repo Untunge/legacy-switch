@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContactListResponse, ContactResponse } from '../types';
 
-const API_URL = 'http://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 export const useContacts = (capsuleId: string | undefined) => {
   const queryClient = useQueryClient();

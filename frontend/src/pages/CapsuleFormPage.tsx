@@ -4,7 +4,7 @@ import { useCapsules } from '../hooks/useCapsules';
 import { useContacts } from '../hooks/useContacts';
 import { encrypt, decrypt, sha256 } from '../lib/crypto';
 
-const API_URL = 'http://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 interface CapsuleFormPageProps {
   mode: 'create' | 'edit';

@@ -1,4 +1,7 @@
 import { createServer } from 'http';
+import { existsSync, readFileSync, statSync } from 'fs';
+import { dirname, extname, join, normalize } from 'path';
+import { fileURLToPath } from 'url';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -96,8 +99,60 @@ cron.schedule('*/5 * * * *', async () => {
 
 logger.info('Background jobs scheduled');
 
+// Serve the built frontend from the same origin in production, so one
+// hosted service provides both the app URL and the API for judges.
+const frontendDist = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'frontend',
+  'dist'
+);
+// GET /releases/:id is the SPA release page (its API calls are POST), so it
+// is deliberately not listed here.
+const apiPrefixes = ['/api', '/auth', '/capsules', '/checkin', '/health'];
+const contentTypes: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+function serveFrontend(pathname: string): { body: Buffer; type: string } | null {
+  if (!existsSync(join(frontendDist, 'index.html'))) return null;
+  const relative = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+  const candidate = join(frontendDist, relative);
+  const file =
+    candidate.startsWith(frontendDist) &&
+    existsSync(candidate) &&
+    statSync(candidate).isFile()
+      ? candidate
+      : join(frontendDist, 'index.html');
+  return {
+    body: readFileSync(file),
+    type: contentTypes[extname(file)] ?? 'application/octet-stream',
+  };
+}
+
 // Create and start HTTP server
 const server = createServer(async (req, res) => {
+  const pathname = new URL(`http://${req.headers.host}${req.url}`).pathname;
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    !apiPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    const asset = serveFrontend(pathname);
+    if (asset) {
+      res.writeHead(200, { 'Content-Type': asset.type });
+      res.end(req.method === 'HEAD' ? undefined : asset.body);
+      return;
+    }
+  }
   // Convert Node.js request to Web API Request
   const url = new URL(`http://${req.headers.host}${req.url}`);
   const headers = new Headers();
