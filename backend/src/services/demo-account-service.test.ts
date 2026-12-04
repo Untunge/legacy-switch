@@ -1,15 +1,27 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { testDbReady } from '../test-setup.js';
 import { db } from '../db/index.js';
 import { users, capsules, timers, contacts } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { initializeDemoAccount } from './demo-account-service.js';
-import { env } from '../lib/env.js';
 
 /**
  * Test for Task 43: Demo account initialization
+ *
+ * DEMO_MODE must be enabled before the service (and lib/env) load, so
+ * both are imported dynamically in beforeAll after the env override.
  */
 describe('Demo Account Service', () => {
+  let initializeDemoAccount: () => Promise<void>;
+  let env: { DEMO_MODE: boolean; DEMO_TIMER_MULTIPLIER: string };
+
   beforeAll(async () => {
+    await testDbReady;
+    process.env.DEMO_MODE = 'true';
+    const service = await import('./demo-account-service.js');
+    const envModule = await import('../lib/env.js');
+    initializeDemoAccount = service.initializeDemoAccount;
+    env = envModule.env;
+
     // Clear any existing demo data
     await db.delete(users).where(eq(users.email, 'judge@demo.local'));
   });

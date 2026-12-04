@@ -69,6 +69,10 @@ export const releasePreviewSchema = z.object({
   passphrase: z.string().min(1, 'Passphrase is required'),
 });
 
+export const releaseConfirmSchema = z.object({
+  token: z.string().min(1, 'Token is required'),
+});
+
 // Timer interval enum
 export const timerIntervalSchema = z.enum(['day', 'week', 'month']);
 

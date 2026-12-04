@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { ZodError } from 'zod';
 import {
   createCapsule,
   getCapsule,
@@ -10,6 +9,7 @@ import {
 import { initializeTimer } from '../services/timer-service.js';
 import { getAuditLog } from '../services/audit-service.js';
 import { createCapsuleSchema, updateCapsuleSchema } from '../types/schemas.js';
+import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import { authMiddleware } from '../middleware/auth-middleware.js';
 import logger from '../lib/logger.js';
@@ -26,10 +26,8 @@ router.post('/', async (c) => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (c as any).get('userId') as string;
-    const body = await c.req.json();
-
     const { title, encryptedContent, contentHash, interval } =
-      createCapsuleSchema.parse(body);
+      await getValidatedBody(c, createCapsuleSchema);
 
     // Create capsule
     const capsule = await createCapsule(
@@ -50,17 +48,6 @@ router.post('/', async (c) => {
       201
     );
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }
@@ -140,9 +127,7 @@ router.put('/:id', async (c) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (c as any).get('userId') as string;
     const capsuleId = c.req.param('id');
-    const body = await c.req.json();
-
-    const updates = updateCapsuleSchema.parse(body);
+    const updates = await getValidatedBody(c, updateCapsuleSchema);
 
     const capsule = await updateCapsule(userId, capsuleId, updates);
 
@@ -151,17 +136,6 @@ router.put('/:id', async (c) => {
       data: capsule,
     });
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }

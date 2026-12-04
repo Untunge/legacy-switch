@@ -159,6 +159,25 @@ async function createDemoCapsule(
 
   logger.info({ capsuleId, title, timerState }, '[DEMO] Demo capsule created');
 
+  // Seed the audit trail so the demo account shows a meaningful,
+  // verifiable history (capsule creation + last check-in). In real
+  // usage these entries are written by CapsuleService/TimerService.
+  const { logEvent } = await import('./audit-service.js');
+  await logEvent({
+    userId,
+    action: 'capsule_create',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { title },
+  });
+  await logEvent({
+    userId,
+    action: 'checkin',
+    resourceType: 'capsule',
+    resourceId: capsuleId,
+    details: { nextReleaseAt: nextReleaseAt.toISOString() },
+  });
+
   return capsuleId;
 }
 

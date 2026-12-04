@@ -23,9 +23,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/session`, {
-          credentials: 'include',
-        });
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL ?? ''}/auth/session`,
+          {
+            credentials: 'include',
+          }
+        );
         if (response.ok) {
           const data = (await response.json()) as SessionResponse;
           setUser(data.data);
@@ -43,12 +46,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const login = async (email: string, password: string) => {
     setError(null);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL ?? ''}/auth/login`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        }
+      );
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -67,12 +73,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const signup = async (email: string, password: string) => {
     setError(null);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/auth/signup`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL ?? ''}/auth/signup`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        }
+      );
 
       if (!response.ok) {
         const errorData = await response.json();

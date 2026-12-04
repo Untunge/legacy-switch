@@ -83,6 +83,17 @@ export async function validateReleaseLink(
 
   const contact = contactRow[0];
 
+  // Design.md Property 3: single-use tokens. Once the contact has
+  // confirmed access (confirmReleaseAccess sets released=true), the
+  // token must no longer open the capsule.
+  if (contact.released) {
+    throw new AppError(
+      ErrorCodes.RELEASE_LINK_INVALID,
+      'Release link has already been used',
+      410
+    );
+  }
+
   // Task 42: Lock verification for 15 minutes after 10 consecutive
   // failed passphrase attempts
   if (contact.lockedUntil && contact.lockedUntil > new Date()) {

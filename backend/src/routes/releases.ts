@@ -1,10 +1,13 @@
 import { Hono } from 'hono';
-import { ZodError } from 'zod';
 import {
   validateReleaseLink,
   confirmReleaseAccess,
 } from '../services/release-service.js';
-import { releasePreviewSchema } from '../types/schemas.js';
+import {
+  releasePreviewSchema,
+  releaseConfirmSchema,
+} from '../types/schemas.js';
+import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import logger from '../lib/logger.js';
 
@@ -17,9 +20,10 @@ const router = new Hono();
 router.post('/:capsuleId/preview', async (c) => {
   try {
     const capsuleId = c.req.param('capsuleId');
-    const body = await c.req.json();
-
-    const { token, passphrase } = releasePreviewSchema.parse(body);
+    const { token, passphrase } = await getValidatedBody(
+      c,
+      releasePreviewSchema
+    );
 
     const capsule = await validateReleaseLink(capsuleId, token, passphrase);
 
@@ -28,17 +32,6 @@ router.post('/:capsuleId/preview', async (c) => {
       data: capsule,
     });
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }
@@ -61,25 +54,12 @@ router.post('/:capsuleId/preview', async (c) => {
 router.post('/:capsuleId/confirm', async (c) => {
   try {
     const capsuleId = c.req.param('capsuleId');
-    const body = await c.req.json();
-
-    const { token } = releasePreviewSchema.parse(body);
+    const { token } = await getValidatedBody(c, releaseConfirmSchema);
 
     await confirmReleaseAccess(capsuleId, token);
 
     return c.json({ success: true });
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }

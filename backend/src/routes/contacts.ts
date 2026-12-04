@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
-import { ZodError } from 'zod';
 import {
   addContact,
   listContacts,
   removeContact,
 } from '../services/contact-service.js';
 import { addContactSchema } from '../types/schemas.js';
+import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import { authMiddleware } from '../middleware/auth-middleware.js';
 import logger from '../lib/logger.js';
@@ -23,9 +23,10 @@ router.post('/:capsuleId/contacts', async (c) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (c as any).get('userId') as string;
     const capsuleId = c.req.param('capsuleId');
-    const body = await c.req.json();
-
-    const { email, name, passphrase } = addContactSchema.parse(body);
+    const { email, name, passphrase } = await getValidatedBody(
+      c,
+      addContactSchema
+    );
 
     const contact = await addContact(
       userId,
@@ -43,17 +44,6 @@ router.post('/:capsuleId/contacts', async (c) => {
       201
     );
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }

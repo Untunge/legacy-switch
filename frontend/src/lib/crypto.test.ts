@@ -164,4 +164,55 @@ describe('WebCrypto utilities', () => {
       decrypt(ciphertext, 'wrong-passphrase', salt, nonce)
     ).rejects.toThrow();
   });
+
+  // ---- Task 56: PBKDF2 key derivation specifics ----
+
+  it('should derive a non-extractable AES-GCM 256-bit key via PBKDF2', async () => {
+    const key = await deriveKey('pbkdf2-pass', new Uint8Array(16).fill(7));
+
+    const alg = key.algorithm as unknown as { name: string; length: number };
+    expect(key.type).toBe('secret');
+    expect(key.extractable).toBe(false);
+    expect(key.usages).toEqual(expect.arrayContaining(['encrypt', 'decrypt']));
+    expect(alg.name).toBe('AES-GCM');
+    expect(alg.length).toBe(256);
+  });
+
+  it('should fail decryption when the salt is swapped (PBKDF2 binding)', async () => {
+    const encrypted = await encrypt('salt binding test', 'salt-pass');
+    const other = await encrypt('other', 'salt-pass');
+
+    // Same passphrase but the other capsule's salt derives a different key
+    await expect(
+      decrypt(encrypted.ciphertext, 'salt-pass', other.salt, encrypted.nonce)
+    ).rejects.toThrow('Decryption failed');
+  });
+
+  it('should fail decryption when the nonce is swapped (GCM binding)', async () => {
+    const a = await encrypt('nonce binding a', 'n-pass');
+    const b = await encrypt('nonce binding b', 'n-pass');
+
+    await expect(
+      decrypt(a.ciphertext, 'n-pass', a.salt, b.nonce)
+    ).rejects.toThrow('Decryption failed');
+  });
+
+  it('should generate a fresh 128-bit salt and 96-bit nonce per encryption', async () => {
+    const first = await encrypt('entropy', 'entropy-pass');
+    const second = await encrypt('entropy', 'entropy-pass');
+
+    expect(first.salt).toMatch(/^[0-9a-f]{32}$/); // 16 bytes
+    expect(first.nonce).toMatch(/^[0-9a-f]{24}$/); // 12 bytes
+    expect(first.salt).not.toBe(second.salt);
+    expect(first.nonce).not.toBe(second.nonce);
+  });
+
+  it('should keep ciphertext length proportional to plaintext (GCM adds 16-byte tag)', async () => {
+    for (const len of [0, 1, 16, 100, 1000]) {
+      const plaintext = 'x'.repeat(len);
+      const encrypted = await encrypt(plaintext, 'len-pass');
+      const cipherBytes = encrypted.ciphertext.length / 2;
+      expect(cipherBytes).toBe(len + 16);
+    }
+  });
 });

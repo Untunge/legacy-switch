@@ -2,22 +2,13 @@ import { createServer } from 'http';
 import { existsSync, readFileSync, statSync } from 'fs';
 import { dirname, extname, join, normalize } from 'path';
 import { fileURLToPath } from 'url';
-import type { Context } from 'hono';
-import { Hono } from 'hono';
-import { cors } from 'hono/cors';
-import { logger as honoLogger } from 'hono/logger';
 import * as cron from 'node-cron';
+import { createApp } from './app.js';
 import { env, validateEnv } from './lib/env.js';
 import logger from './lib/logger.js';
-import { errorHandler } from './middleware/error-handler.js';
 import { runTimerJobs } from './services/timer-service.js';
 import { runEmailJobs } from './services/email-service.js';
 import { initializeDemoAccount } from './services/demo-account-service.js';
-import authRoutes from './routes/auth.js';
-import capsuleRoutes from './routes/capsules.js';
-import checkinRoutes from './routes/checkin.js';
-import contactRoutes from './routes/contacts.js';
-import releaseRoutes from './routes/releases.js';
 
 // Validate environment variables
 validateEnv();
@@ -30,50 +21,9 @@ if (env.DEMO_MODE) {
   });
 }
 
-const app = new Hono();
-
-// Global middleware
-app.use('*', honoLogger());
-app.use(
-  '*',
-  cors({
-    origin: env.CORS_ORIGIN,
-    credentials: true,
-  })
-);
-
-// Health check endpoint
-app.get('/health', (c: Context) => {
-  return c.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// API v1 routes
-app.get('/api', (c: Context) => {
-  return c.json({ message: 'Legacy Switch API - Phase 2 Backend' });
-});
-
-// Auth routes
-app.route('/auth', authRoutes);
-
-// Capsule routes
-app.route('/capsules', capsuleRoutes);
-
-// Check-in routes
-app.route('/checkin', checkinRoutes);
-
-// Contact routes
-app.route('/capsules', contactRoutes);
-
-// Release routes
-app.route('/releases', releaseRoutes);
-
-// 404 handler
-app.all('*', (c: Context) => {
-  return c.json({ error: 'Not Found' }, 404);
-});
-
-// Error handling
-app.onError(errorHandler);
+// Build the app: middleware stack (logging, CORS, security headers,
+// HTTPS enforcement) + routes (Tasks 51-55)
+const app = createApp();
 
 // Start server
 const port = env.PORT;
@@ -123,9 +73,14 @@ const contentTypes: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-function serveFrontend(pathname: string): { body: Buffer; type: string } | null {
+function serveFrontend(
+  pathname: string
+): { body: Buffer; type: string } | null {
   if (!existsSync(join(frontendDist, 'index.html'))) return null;
-  const relative = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+  const relative = normalize(decodeURIComponent(pathname)).replace(
+    /^(\.\.[/\\])+/,
+    ''
+  );
   const candidate = join(frontendDist, relative);
   const file =
     candidate.startsWith(frontendDist) &&
@@ -144,7 +99,9 @@ const server = createServer(async (req, res) => {
   const pathname = new URL(`http://${req.headers.host}${req.url}`).pathname;
   if (
     (req.method === 'GET' || req.method === 'HEAD') &&
-    !apiPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+    !apiPrefixes.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
   ) {
     const asset = serveFrontend(pathname);
     if (asset) {

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { setCookie, deleteCookie } from 'hono/cookie';
-import { ZodError } from 'zod';
 import { signup, login } from '../services/auth-service.js';
 import { signupSchema, loginSchema } from '../types/schemas.js';
+import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import { rateLimitLogin } from '../middleware/rate-limiter.js';
 import { authMiddleware } from '../middleware/auth-middleware.js';
@@ -16,8 +16,7 @@ const router = new Hono();
  */
 router.post('/signup', rateLimitLogin(5), async (c) => {
   try {
-    const body = await c.req.json();
-    const { email, password } = signupSchema.parse(body);
+    const { email, password } = await getValidatedBody(c, signupSchema);
 
     const ip = c.req.header('x-forwarded-for') || '127.0.0.1';
     const ipHash = hashIP(ip);
@@ -40,17 +39,6 @@ router.post('/signup', rateLimitLogin(5), async (c) => {
       },
     });
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }
@@ -71,8 +59,7 @@ router.post('/signup', rateLimitLogin(5), async (c) => {
  */
 router.post('/login', rateLimitLogin(10), async (c) => {
   try {
-    const body = await c.req.json();
-    const { email, password } = loginSchema.parse(body);
+    const { email, password } = await getValidatedBody(c, loginSchema);
 
     const ip = c.req.header('x-forwarded-for') || '127.0.0.1';
     const ipHash = hashIP(ip);
@@ -95,17 +82,6 @@ router.post('/login', rateLimitLogin(10), async (c) => {
       },
     });
   } catch (err) {
-    if (err instanceof ZodError) {
-      return c.json(
-        {
-          code: ErrorCodes.VALIDATION_ERROR,
-          message: 'Validation failed',
-          details: err.errors,
-        },
-        400
-      );
-    }
-
     if (err instanceof AppError) {
       return c.json(err.toJSON(), err.statusCode);
     }
