@@ -6,8 +6,7 @@ import { useCheckIn } from '../hooks/useCheckIn';
 import { useContacts } from '../hooks/useContacts';
 import CandleTimer from '../components/CandleTimer';
 import { AuditLogResponse, AuditLogEntry } from '../types';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { apiFetch } from '../lib/api';
 
 /**
  * Task 49: Round a timestamp to 1-hour precision for
@@ -27,8 +26,8 @@ function roundToHour(iso: string): string {
 const CapsuleDetailPage: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { capsules, deleteCapsule } = useCapsules();
-  const { checkIn, isPending } = useCheckIn();
+  const { capsules, deleteCapsuleAsync } = useCapsules();
+  const { checkIn, isPending, error: checkInError } = useCheckIn();
   const { contacts } = useContacts(id);
 
   const capsule = capsules.find((c) => c.id === id);
@@ -38,7 +37,7 @@ const CapsuleDetailPage: React.FC = () => {
     queryKey: ['auditLog', id],
     queryFn: async () => {
       if (!id) return [] as AuditLogEntry[];
-      const response = await fetch(`${API_URL}/capsules/${id}/audit`, {
+      const response = await apiFetch(`/capsules/${id}/audit`, {
         credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to fetch audit log');
@@ -64,9 +63,9 @@ const CapsuleDetailPage: React.FC = () => {
     if (id) checkIn(id);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (window.confirm('Are you sure?')) {
-      if (id) deleteCapsule(id);
+      if (id) await deleteCapsuleAsync(id);
       navigate('/dashboard');
     }
   };
@@ -80,7 +79,7 @@ const CapsuleDetailPage: React.FC = () => {
               {capsule.title}
             </h1>
             {capsule.description && (
-              <p className="text-gray-400 mb-4">{capsule.description}</p>
+              <p className="text-gray-300 mb-4">{capsule.description}</p>
             )}
           </div>
           {/* Task 48: candle/timer urgency display */}
@@ -88,10 +87,15 @@ const CapsuleDetailPage: React.FC = () => {
         </div>
         <div className="bg-gray-700 rounded p-4 mb-6">
           <h3 className="font-semibold text-gray-300 mb-2">Content Preview</h3>
-          <p className="text-gray-400 whitespace-pre-wrap truncate max-h-32">
+          <p className="text-gray-300 whitespace-pre-wrap truncate max-h-32">
             {capsule.encryptedContent}
           </p>
         </div>
+        {checkInError && (
+          <div role="alert" className="text-red-300 mb-4">
+            {checkInError}
+          </div>
+        )}
         <div className="flex gap-4">
           <button
             onClick={handleCheckIn}
@@ -102,7 +106,7 @@ const CapsuleDetailPage: React.FC = () => {
           </button>
           <Link
             to={`/capsule/${id}/edit`}
-            className="px-6 py-2 bg-yellow-700 hover:bg-yellow-600 rounded font-medium"
+            className="px-6 py-2 bg-yellow-800 hover:bg-yellow-700 rounded font-medium"
           >
             Edit
           </Link>
@@ -113,7 +117,7 @@ const CapsuleDetailPage: React.FC = () => {
             Audit
           </Link>
           <button
-            onClick={handleDelete}
+            onClick={() => void handleDelete()}
             className="px-6 py-2 bg-red-700 hover:bg-red-600 rounded font-medium"
           >
             Delete
@@ -129,13 +133,13 @@ const CapsuleDetailPage: React.FC = () => {
           </h2>
           <Link
             to={`/audit/${id}`}
-            className="text-sm text-purple-400 hover:text-purple-300 underline"
+            className="text-sm text-purple-300 underline"
           >
             View Full History
           </Link>
         </div>
         {checkins.length === 0 ? (
-          <p className="text-gray-400">No check-ins recorded yet.</p>
+          <p className="text-gray-300">No check-ins recorded yet.</p>
         ) : (
           <ul className="space-y-2">
             {checkins.map((entry) => (
@@ -143,7 +147,9 @@ const CapsuleDetailPage: React.FC = () => {
                 key={entry.id}
                 className="flex items-center gap-3 bg-gray-700 rounded px-3 py-2"
               >
-                <span className="text-green-400">✓</span>
+                <span aria-hidden="true" className="text-green-300">
+                  ✓
+                </span>
                 <span className="text-gray-100">
                   Checked in at {roundToHour(entry.timestamp)}
                 </span>
@@ -158,7 +164,7 @@ const CapsuleDetailPage: React.FC = () => {
           Contacts ({contacts.length})
         </h2>
         {contacts.length === 0 ? (
-          <p className="text-gray-400">No contacts</p>
+          <p className="text-gray-300">No contacts</p>
         ) : (
           contacts.map((c) => (
             <div

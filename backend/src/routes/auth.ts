@@ -4,7 +4,7 @@ import { signup, login } from '../services/auth-service.js';
 import { signupSchema, loginSchema } from '../types/schemas.js';
 import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
-import { rateLimitLogin } from '../middleware/rate-limiter.js';
+import { rateLimitLogin, rateLimitSignup } from '../middleware/rate-limiter.js';
 import { authMiddleware } from '../middleware/auth-middleware.js';
 import { hashIP } from '../lib/crypto-utils.js';
 import logger from '../lib/logger.js';
@@ -14,7 +14,7 @@ const router = new Hono();
 /**
  * Task 9: POST /auth/signup
  */
-router.post('/signup', rateLimitLogin(5), async (c) => {
+router.post('/signup', rateLimitSignup(), async (c) => {
   try {
     const { email, password } = await getValidatedBody(c, signupSchema);
 
@@ -57,7 +57,7 @@ router.post('/signup', rateLimitLogin(5), async (c) => {
 /**
  * Task 10: POST /auth/login
  */
-router.post('/login', rateLimitLogin(10), async (c) => {
+router.post('/login', rateLimitLogin(), async (c) => {
   try {
     const { email, password } = await getValidatedBody(c, loginSchema);
 

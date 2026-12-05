@@ -83,7 +83,7 @@ A contact is a person who will receive your release link. In the **Trusted Conta
 
 Click **Add Contact**. You can add several contacts, and remove one with **Remove**. Each contact gets their own private link.
 
-**Important: use the same passphrase for the capsule and the contact.** Your content is locked with the capsule passphrase, and the release page unlocks it with the passphrase the contact types. If the two differ, the contact passes the link check but the content will not open ("Decryption failed. Wrong passphrase?"). The simplest approach is to give each contact the capsule passphrase.
+**Each contact can have their own passphrase.** When you add a contact, your browser wraps the capsule passphrase under that contact's passphrase, so the contact does not need the capsule passphrase itself. Contacts added before this feature existed still need the capsule passphrase; remove and re-add them to switch. If you change a capsule passphrase, remove and re-add its contacts so their wrapped passphrases stay valid.
 
 **How to share the passphrase:** tell your contact in person, by phone, or on paper kept somewhere safe. Do not send it in the same email as anything else about Legacy Switch. The release email deliberately does **not** contain the passphrase.
 
@@ -147,7 +147,7 @@ To see it, open a capsule and click **Audit**. Each entry shows the action, what
 
 The entries are chained together cryptographically, so changing or deleting an old entry would break the chain and mark the entries as **TAMPERED**. This gives you a trustworthy record, for example to confirm whether and when someone accessed your capsule.
 
-The **Verify Hash Chain** button on that page currently only shows a success message. It does not run a full check yet. The **TAMPERED** badge on individual entries is the real indicator for now.
+Use the **Verify Hash Chain** button on that page to recompute the chain. It reports how many entries were checked and whether any failed verification; tampered entries also carry a **TAMPERED** badge.
 
 ## 9. Demo mode
 
@@ -192,7 +192,7 @@ You can add several to each capsule. Each gets a separate link and can open it o
 No. They only need the link and the passphrase.
 
 **Why does my contact see "Decryption failed"?**
-The passphrase they typed does not match the one used to lock the capsule. See [Contacts and passphrases](#5-contacts-and-passphrases).
+The passphrase they typed is not the contact passphrase you set for them (or, for a legacy contact, not the capsule passphrase). See [Contacts and passphrases](#5-contacts-and-passphrases).
 
 **I did not get the warning email.**
 Check your spam folder. Make sure the email on your account is right. Email delivery depends on how the service has been set up. Do not rely on email alone: put a reminder in your calendar to check in.
@@ -201,7 +201,7 @@ Check your spam folder. Make sure the email on your account is right. Email deli
 It cannot read the content without your passphrase. It only releases a capsule to the contacts you set up, using one-time links that also require the passphrase.
 
 **How secure is it?**
-Content is encrypted in your browser (a standard method called AES-GCM, with a key derived from your passphrase). Account and contact passphrases are stored only as one-way hashes. Connections use HTTPS. Sign-in attempts and passphrase guesses are rate limited. Every important action is logged in the tamper-evident audit log.
+Content is encrypted in your browser (a standard method called AES-GCM, with a key derived from your passphrase). Account and contact passphrases are stored only as one-way hashes, and the capsule passphrase is stored only wrapped under each contact's passphrase. Connections use HTTPS. Sign-in attempts and passphrase guesses are rate limited. Every important action is logged in the tamper-evident audit log.
 
 **Is this a replacement for a will or legal advice?**
 No. Legacy Switch is a way to pass on information and instructions. It has no legal standing. Speak to a lawyer about wills and estates.

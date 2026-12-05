@@ -20,5 +20,9 @@
     "*.config.js",
     "*.config.ts",
     "index.html"
-  ]
+  ],
+  "globals": {
+    "RequestInit": "readonly",
+    "Response": "readonly"
+  }
 }

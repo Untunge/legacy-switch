@@ -17,6 +17,7 @@ import CapsuleFormPage from './pages/CapsuleFormPage';
 import CapsuleDetailPage from './pages/CapsuleDetailPage';
 import ReleasePreviewPage from './pages/ReleasePreviewPage';
 import AuditLogPage from './pages/AuditLogPage';
+import HelpPage from './pages/HelpPage';
 import AppLayout from './components/AppLayout';
 
 const queryClient = new QueryClient();
@@ -100,6 +101,20 @@ const AppRoutes: React.FC = () => {
           <ProtectedRoute>
             <AuditLogPage />
           </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help"
+        element={
+          user ? (
+            <ProtectedRoute>
+              <HelpPage />
+            </ProtectedRoute>
+          ) : (
+            <main className="min-h-screen bg-gray-900 text-gray-100 px-4 py-8">
+              <HelpPage />
+            </main>
+          )
         }
       />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />

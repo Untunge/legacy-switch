@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Capsule, CapsuleListResponse, CapsuleResponse } from '../types';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { apiFetch } from '../lib/api';
 
 /** Map UI interval labels to the backend timer interval values */
 const INTERVAL_MAP: Record<string, 'day' | 'week' | 'month'> = {
@@ -21,7 +20,7 @@ export const useCapsules = () => {
   const { data, isLoading, error } = useQuery({
     queryKey: ['capsules'],
     queryFn: async () => {
-      const response = await fetch(`${API_URL}/capsules`, {
+      const response = await apiFetch('/capsules', {
         credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to fetch capsules');
@@ -37,7 +36,7 @@ export const useCapsules = () => {
         ...rest,
         interval: INTERVAL_MAP[interval || 'weekly'] || 'day',
       };
-      const response = await fetch(`${API_URL}/capsules`, {
+      const response = await apiFetch('/capsules', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -60,7 +59,7 @@ export const useCapsules = () => {
       id: string;
       updates: Partial<Capsule>;
     }) => {
-      const response = await fetch(`${API_URL}/capsules/${id}`, {
+      const response = await apiFetch(`/capsules/${id}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -77,7 +76,7 @@ export const useCapsules = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const response = await fetch(`${API_URL}/capsules/${id}`, {
+      const response = await apiFetch(`/capsules/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -95,6 +94,8 @@ export const useCapsules = () => {
     createCapsule: createMutation.mutate,
     createCapsuleAsync: createMutation.mutateAsync,
     updateCapsule: updateMutation.mutate,
+    updateCapsuleAsync: updateMutation.mutateAsync,
     deleteCapsule: deleteMutation.mutate,
+    deleteCapsuleAsync: deleteMutation.mutateAsync,
   };
 };

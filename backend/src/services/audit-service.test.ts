@@ -7,6 +7,7 @@ import {
   logEvent,
   getAuditLog,
   verifyAuditLogIntegrity,
+  verifyAuditChain,
 } from './audit-service.js';
 import { generateId } from '../lib/crypto-utils.js';
 
@@ -56,6 +57,11 @@ describe('AuditService hash chain (Task 59)', () => {
 
     // Chain integrity holds (entries are consecutive in the global chain)
     expect(await verifyAuditLogIntegrity(capsuleId)).toBe(true);
+    await expect(verifyAuditChain(capsuleId)).resolves.toEqual({
+      valid: true,
+      entriesChecked: 3,
+      tamperedEntryIds: [],
+    });
   });
 
   it('detects tampering with an entry payload', async () => {
@@ -73,6 +79,9 @@ describe('AuditService hash chain (Task 59)', () => {
     const flagged = afterTamper.find((e) => e.action === 'checkin');
     expect(flagged!.tampered).toBe(true);
     expect(await verifyAuditLogIntegrity(capsuleId)).toBe(false);
+    const verification = await verifyAuditChain(capsuleId);
+    expect(verification.valid).toBe(false);
+    expect(verification.tamperedEntryIds).toContain(victim!.id);
 
     // Restore the original payload so later chain consumers are not
     // poisoned by the test mutation
@@ -97,5 +106,25 @@ describe('AuditService hash chain (Task 59)', () => {
     // The first entry exists; hashes are non-identical across entries
     expect(ordered[0].hashOfPrevious).not.toBe(ordered[1].hashOfPrevious);
     expect(ordered[1].hashOfPrevious).not.toBe(ordered[2].hashOfPrevious);
+  });
+
+  it('verifies capsule entries interleaved with other global entries', async () => {
+    await logEvent({
+      action: 'login',
+      resourceType: 'user',
+      resourceId: `other-${generateId()}`,
+    });
+    await logEvent({
+      action: 'checkin',
+      resourceType: 'capsule',
+      resourceId: capsuleId,
+      details: { interleaved: true },
+    });
+
+    await expect(verifyAuditChain(capsuleId)).resolves.toMatchObject({
+      valid: true,
+      entriesChecked: 4,
+      tamperedEntryIds: [],
+    });
   });
 });

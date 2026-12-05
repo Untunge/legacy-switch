@@ -42,6 +42,7 @@ export interface Contact {
   releaseTokenHash: string;
   releaseTokenExpiry: Date | null;
   passphraseHash: string;
+  wrappedCapsulePassphrase: string | null;
   released: boolean;
   releasedAt: Date | null;
   createdAt: Date;

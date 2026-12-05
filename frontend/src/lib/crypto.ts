@@ -166,3 +166,30 @@ function hexToBytes(hex: string): Uint8Array {
   }
   return uint8Array as unknown as Uint8Array;
 }
+
+/**
+ * Wrap the capsule passphrase under a contact's own passphrase.
+ * The server stores only this ciphertext blob; it never receives
+ * the capsule passphrase in plaintext. Format matches capsule
+ * content: "ciphertext:nonce:salt" (hex).
+ */
+export async function wrapCapsulePassphrase(
+  capsulePassphrase: string,
+  contactPassphrase: string
+): Promise<string> {
+  const wrapped = await encrypt(capsulePassphrase, contactPassphrase);
+  return `${wrapped.ciphertext}:${wrapped.nonce}:${wrapped.salt}`;
+}
+
+/** Unwrap a capsule passphrase with the contact's passphrase. */
+export async function unwrapCapsulePassphrase(
+  wrappedCapsulePassphrase: string,
+  contactPassphrase: string
+): Promise<string> {
+  const parts = wrappedCapsulePassphrase.split(':');
+  if (parts.length !== 3) {
+    throw new Error('Invalid wrapped passphrase format');
+  }
+  const [ciphertext, nonce, salt] = parts;
+  return decrypt(ciphertext, contactPassphrase, salt, nonce);
+}

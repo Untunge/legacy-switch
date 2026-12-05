@@ -1,8 +1,6 @@
-import { readFileSync, readdirSync } from 'fs';
 import { unlinkSync } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
+import { join } from 'path';
 
 /**
  * Per-test-file setup (Tasks 58-61).
@@ -45,22 +43,10 @@ process.on('exit', () => {
  * exported `testDbReady` promise) before any service writes.
  */
 export async function initTestDatabase(): Promise<void> {
-  const { client } = await import('./db/index.js');
-
-  const migrationsDir = join(
-    dirname(fileURLToPath(import.meta.url)),
-    'db/migrations'
-  );
-  const files = readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    const sql = readFileSync(join(migrationsDir, file), 'utf-8');
-    for (const stmt of sql.split('--> statement-breakpoint')) {
-      const trimmed = stmt.trim();
-      if (trimmed) await client.execute(trimmed);
-    }
-  }
+  const { applyMigrations } = await import('./db/migrate.js');
+  await applyMigrations();
+  // Second run proves startup migrations are idempotent.
+  await applyMigrations();
 }
 
 // Started eagerly: setupFiles complete before the test module is

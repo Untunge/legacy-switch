@@ -27,6 +27,7 @@ describe('ReleaseService token validation (Task 61)', () => {
   const tokenHash = hashToken(token);
   const passphrase = 'correct horse battery staple';
   const encryptedContent = `${'ab'.repeat(32)}:${'cd'.repeat(12)}:${'ef'.repeat(16)}`;
+  const wrappedCapsulePassphrase = `${'12'.repeat(32)}:${'34'.repeat(12)}:${'56'.repeat(16)}`;
 
   // Second contact used for the lockout scenario
   const lockoutContactId = generateId();
@@ -62,6 +63,7 @@ describe('ReleaseService token validation (Task 61)', () => {
         releaseTokenHash: hashToken(generateRandomToken()),
         releaseTokenExpiry: null,
         passphraseHash,
+        wrappedCapsulePassphrase,
         released: false,
         releasedAt: null,
         createdAt: new Date(),
@@ -124,6 +126,7 @@ describe('ReleaseService token validation (Task 61)', () => {
     expect(preview.id).toBe(capsuleId);
     expect(preview.title).toBe('Release test capsule');
     expect(preview.encryptedContent).toBe(encryptedContent);
+    expect(preview.wrappedCapsulePassphrase).toBe(wrappedCapsulePassphrase);
     expect(preview.releasedBy).toBe(userId);
   });
 

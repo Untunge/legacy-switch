@@ -35,6 +35,7 @@ export async function validateReleaseLink(
   releasedAt: Date | null;
   releasedBy: string;
   encryptedContent: string;
+  wrappedCapsulePassphrase: string | null;
 }> {
   // Hash token to look up in DB
   const tokenHash = hashToken(token);
@@ -180,6 +181,11 @@ export async function validateReleaseLink(
     releasedAt: contact.releasedAt,
     releasedBy: capsule.userId,
     encryptedContent: capsule.encryptedContent,
+    // Returned only after the one-time token and contact passphrase
+    // have both verified. The browser unwraps it with the contact
+    // passphrase; legacy contacts have null and use the capsule
+    // passphrase directly.
+    wrappedCapsulePassphrase: contact.wrappedCapsulePassphrase,
   };
 }
 

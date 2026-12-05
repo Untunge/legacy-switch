@@ -58,6 +58,7 @@ export interface AddContactRequest {
   email: string;
   name?: string;
   passphrase: string;
+  wrappedCapsulePassphrase?: string;
 }
 
 export interface ContactResponse {

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useSearchParams, useParams } from 'react-router-dom';
-import { decrypt } from '../lib/crypto';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { decrypt, unwrapCapsulePassphrase } from '../lib/crypto';
+import { apiFetch } from '../lib/api';
 
 interface CapsulePreview {
   id: string;
@@ -10,6 +9,7 @@ interface CapsulePreview {
   releasedAt?: string | null;
   releasedBy: string;
   encryptedContent: string; // "ciphertext:nonce:salt" (hex)
+  wrappedCapsulePassphrase?: string | null;
 }
 
 const ReleasePreviewPage: React.FC = () => {
@@ -45,14 +45,11 @@ const ReleasePreviewPage: React.FC = () => {
       }
 
       // Validate the release link and get the encrypted content
-      const previewResponse = await fetch(
-        `${API_URL}/releases/${capsuleId}/preview`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, passphrase }),
-        }
-      );
+      const previewResponse = await apiFetch(`/releases/${capsuleId}/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, passphrase }),
+      });
       if (!previewResponse.ok) {
         const body = await previewResponse.json().catch(() => null);
         setError(body?.message || 'Invalid release link or passphrase');
@@ -72,7 +69,15 @@ const ReleasePreviewPage: React.FC = () => {
 
       let decrypted: string;
       try {
-        decrypted = await decrypt(ciphertext, passphrase, salt, nonce);
+        // New contacts unwrap the capsule passphrase with their own
+        // passphrase; legacy contacts use it directly.
+        const capsulePassphrase = preview.wrappedCapsulePassphrase
+          ? await unwrapCapsulePassphrase(
+              preview.wrappedCapsulePassphrase,
+              passphrase
+            )
+          : passphrase;
+        decrypted = await decrypt(ciphertext, capsulePassphrase, salt, nonce);
       } catch (err) {
         setError('Decryption failed. Wrong passphrase?');
         return;
@@ -83,14 +88,11 @@ const ReleasePreviewPage: React.FC = () => {
       setUnlocked(true);
 
       // Mark the one-time link as used
-      const confirmResponse = await fetch(
-        `${API_URL}/releases/${capsuleId}/confirm`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, passphrase }),
-        }
-      );
+      const confirmResponse = await apiFetch(`/releases/${capsuleId}/confirm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, passphrase }),
+      });
       if (!confirmResponse.ok) {
         // Content was still decrypted; the link may already have been used
         setError('Warning: link confirmation failed');
@@ -104,25 +106,25 @@ const ReleasePreviewPage: React.FC = () => {
 
   if (!token || !capsuleId) {
     return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+      <main className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
         <div className="bg-red-950 border border-red-700 rounded-lg p-6 max-w-md">
           <h2 className="text-xl font-bold text-red-200 mb-2">
             Invalid Release Link
           </h2>
           <p className="text-gray-300">No token or capsule provided in URL.</p>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
       <div className="bg-gray-800 border border-purple-800 rounded-lg p-8 max-w-md w-full">
         <h1 className="text-2xl font-bold text-purple-300 mb-2">
           {unlocked ? title : 'Legacy Capsule'}
         </h1>
         {!unlocked && (
-          <p className="text-gray-400 mb-6">
+          <p className="text-gray-300 mb-6">
             Enter the passphrase you received from the capsule owner to unlock
             this one-time release link.
           </p>
@@ -131,10 +133,15 @@ const ReleasePreviewPage: React.FC = () => {
         {!unlocked ? (
           <form onSubmit={handleUnlock} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
+              <label
+                htmlFor="release-passphrase"
+                className="block text-sm font-medium text-gray-300 mb-2"
+              >
                 Enter Passphrase to Access
               </label>
               <input
+                id="release-passphrase"
+                autoComplete="off"
                 type="password"
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
@@ -143,7 +150,11 @@ const ReleasePreviewPage: React.FC = () => {
                 className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
               />
             </div>
-            {error && <div className="text-red-400 text-sm">{error}</div>}
+            {error && (
+              <div role="alert" className="text-red-300 text-sm">
+                {error}
+              </div>
+            )}
             <button
               type="submit"
               disabled={loading}
@@ -163,7 +174,7 @@ const ReleasePreviewPage: React.FC = () => {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 };
 

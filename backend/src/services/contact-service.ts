@@ -16,6 +16,7 @@ import {
 } from '../lib/crypto-utils.js';
 import { logEvent } from './audit-service.js';
 import logger from '../lib/logger.js';
+import { env } from '../lib/env.js';
 
 /**
  * Contact service
@@ -31,7 +32,8 @@ export async function addContact(
   capsuleId: string,
   email: string,
   name: string | undefined,
-  passphrase: string
+  passphrase: string,
+  wrappedCapsulePassphrase?: string
 ): Promise<any> {
   // Verify capsule ownership
   const capsuleRow = await db
@@ -61,6 +63,7 @@ export async function addContact(
     releaseTokenHash,
     releaseTokenExpiry: null,
     passphraseHash,
+    wrappedCapsulePassphrase: wrappedCapsulePassphrase || null,
     released: false,
     releasedAt: null,
     createdAt: new Date(),
@@ -103,7 +106,20 @@ export async function listContacts(
     throw new AppError(ErrorCodes.CAPSULE_NOT_FOUND, 'Capsule not found', 404);
   }
 
-  return db.select().from(contacts).where(eq(contacts.capsuleId, capsuleId));
+  // Never expose passphrase/token hashes or the wrapped passphrase
+  // through the owner-facing list endpoint.
+  return db
+    .select({
+      id: contacts.id,
+      capsuleId: contacts.capsuleId,
+      email: contacts.email,
+      name: contacts.name,
+      released: contacts.released,
+      releasedAt: contacts.releasedAt,
+      createdAt: contacts.createdAt,
+    })
+    .from(contacts)
+    .where(eq(contacts.capsuleId, capsuleId));
 }
 
 /**
@@ -215,7 +231,7 @@ export async function releaseToContacts(capsuleId: string): Promise<void> {
         userName: ownerEmail,
         capsuleName: capsuleRow[0].title,
         contactName: contact.name || contact.email,
-        releaseUrl: `https://legacy-switch.local/releases/${capsuleId}?token=${token}`,
+        releaseUrl: `${env.APP_URL}/releases/${capsuleId}?token=${token}`,
         // The passphrase is shared with the contact by the owner out of
         // band; it is never stored in plaintext on the server.
         passphrase: '(shared with you separately by the capsule owner)',

@@ -6,7 +6,14 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { encrypt, decrypt, deriveKey, sha256 } from './crypto';
+import {
+  encrypt,
+  decrypt,
+  deriveKey,
+  sha256,
+  wrapCapsulePassphrase,
+  unwrapCapsulePassphrase,
+} from './crypto';
 
 describe('WebCrypto utilities', () => {
   it('should encrypt and decrypt successfully (round-trip)', async () => {
@@ -214,5 +221,29 @@ describe('WebCrypto utilities', () => {
       const cipherBytes = encrypted.ciphertext.length / 2;
       expect(cipherBytes).toBe(len + 16);
     }
+  });
+
+  it('lets a contact with a different passphrase decrypt via wrapping', async () => {
+    const plaintext = 'release me to the trusted contact';
+    const capsulePassphrase = 'capsule-secret-123';
+    const contactPassphrase = 'contact-secret-456';
+    expect(contactPassphrase).not.toBe(capsulePassphrase);
+
+    const encrypted = await encrypt(plaintext, capsulePassphrase);
+    const wrapped = await wrapCapsulePassphrase(
+      capsulePassphrase,
+      contactPassphrase
+    );
+    expect(wrapped).toMatch(/^[0-9a-f]+:[0-9a-f]{24}:[0-9a-f]{32}$/);
+    expect(wrapped).not.toContain(capsulePassphrase);
+
+    const unwrapped = await unwrapCapsulePassphrase(wrapped, contactPassphrase);
+    expect(unwrapped).toBe(capsulePassphrase);
+    await expect(
+      decrypt(encrypted.ciphertext, unwrapped, encrypted.salt, encrypted.nonce)
+    ).resolves.toBe(plaintext);
+    await expect(
+      unwrapCapsulePassphrase(wrapped, 'wrong-contact-passphrase')
+    ).rejects.toThrow('Decryption failed');
   });
 });

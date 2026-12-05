@@ -101,6 +101,11 @@ export const contacts = sqliteTable(
     releaseTokenHash: text('release_token_hash').notNull().unique(),
     releaseTokenExpiry: integer('release_token_expiry', { mode: 'timestamp' }),
     passphraseHash: text('passphrase_hash').notNull(),
+    // Capsule passphrase encrypted in the owner's browser under this
+    // contact's own passphrase ("ciphertext:nonce:salt"). Null for
+    // contacts created before per-contact wrapping existed; those
+    // contacts must use the capsule passphrase directly.
+    wrappedCapsulePassphrase: text('wrapped_capsule_passphrase'),
     released: integer('released', { mode: 'boolean' }).notNull().default(false),
     releasedAt: integer('released_at', { mode: 'timestamp' }),
     failedAttempts: integer('failed_attempts').notNull().default(0),

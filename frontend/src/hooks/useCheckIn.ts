@@ -1,14 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckInResponse } from '../types';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { apiFetch } from '../lib/api';
 
 export const useCheckIn = () => {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: async (capsuleId: string) => {
-      const response = await fetch(`${API_URL}/checkin`, {
+      const response = await apiFetch('/checkin', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

@@ -9,6 +9,7 @@ import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import { authMiddleware } from '../middleware/auth-middleware.js';
 import logger from '../lib/logger.js';
+import { rateLimitEmail } from '../middleware/rate-limiter.js';
 
 const router = new Hono();
 
@@ -18,22 +19,21 @@ router.use('*', authMiddleware);
 /**
  * Task 19: POST /capsules/:capsuleId/contacts
  */
-router.post('/:capsuleId/contacts', async (c) => {
+router.post('/:capsuleId/contacts', rateLimitEmail(), async (c) => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userId = (c as any).get('userId') as string;
     const capsuleId = c.req.param('capsuleId');
-    const { email, name, passphrase } = await getValidatedBody(
-      c,
-      addContactSchema
-    );
+    const { email, name, passphrase, wrappedCapsulePassphrase } =
+      await getValidatedBody(c, addContactSchema);
 
     const contact = await addContact(
       userId,
       capsuleId,
       email,
       name,
-      passphrase
+      passphrase,
+      wrappedCapsulePassphrase
     );
 
     return c.json(

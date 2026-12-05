@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContactListResponse, ContactResponse } from '../types';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { apiFetch } from '../lib/api';
 
 export const useContacts = (capsuleId: string | undefined) => {
   const queryClient = useQueryClient();
@@ -10,12 +9,9 @@ export const useContacts = (capsuleId: string | undefined) => {
     queryKey: ['contacts', capsuleId],
     queryFn: async () => {
       if (!capsuleId) return [];
-      const response = await fetch(
-        `${API_URL}/capsules/${capsuleId}/contacts`,
-        {
-          credentials: 'include',
-        }
-      );
+      const response = await apiFetch(`/capsules/${capsuleId}/contacts`, {
+        credentials: 'include',
+      });
       if (!response.ok) throw new Error('Failed to fetch contacts');
       const json = (await response.json()) as ContactListResponse;
       return json.data;
@@ -28,17 +24,15 @@ export const useContacts = (capsuleId: string | undefined) => {
       email: string;
       name?: string;
       passphrase: string;
+      wrappedCapsulePassphrase?: string;
     }) => {
       if (!capsuleId) throw new Error('No capsule ID');
-      const response = await fetch(
-        `${API_URL}/capsules/${capsuleId}/contacts`,
-        {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(contact),
-        }
-      );
+      const response = await apiFetch(`/capsules/${capsuleId}/contacts`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contact),
+      });
       if (!response.ok) throw new Error('Failed to add contact');
       const json = (await response.json()) as ContactResponse;
       return json.data;
@@ -51,8 +45,8 @@ export const useContacts = (capsuleId: string | undefined) => {
   const removeMutation = useMutation({
     mutationFn: async (contactId: string) => {
       if (!capsuleId) throw new Error('No capsule ID');
-      const response = await fetch(
-        `${API_URL}/capsules/${capsuleId}/contacts/${contactId}`,
+      const response = await apiFetch(
+        `/capsules/${capsuleId}/contacts/${contactId}`,
         {
           method: 'DELETE',
           credentials: 'include',
@@ -69,6 +63,8 @@ export const useContacts = (capsuleId: string | undefined) => {
     contacts: data || [],
     isLoading,
     addContact: addMutation.mutate,
+    addContactAsync: addMutation.mutateAsync,
     removeContact: removeMutation.mutate,
+    removeContactAsync: removeMutation.mutateAsync,
   };
 };

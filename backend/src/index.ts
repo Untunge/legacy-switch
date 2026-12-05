@@ -9,16 +9,30 @@ import logger from './lib/logger.js';
 import { runTimerJobs } from './services/timer-service.js';
 import { runEmailJobs } from './services/email-service.js';
 import { initializeDemoAccount } from './services/demo-account-service.js';
+import { applyMigrations } from './db/migrate.js';
 
 // Validate environment variables
 validateEnv();
 
-// Initialize demo account if DEMO_MODE is enabled
+// Apply SQLite/libsql migrations before demo seeding, cron jobs, or
+// HTTP traffic. A migration failure is fatal: serving requests
+// against a missing/partial schema would only hide the problem.
+try {
+  await applyMigrations();
+} catch (err) {
+  logger.error(err, 'Failed to apply database migrations');
+  process.exit(1);
+}
+
+// Initialize demo account if DEMO_MODE is enabled. Awaited so the
+// demo login and its three capsules exist before judges can arrive.
 if (env.DEMO_MODE) {
-  initializeDemoAccount().catch((err) => {
+  try {
+    await initializeDemoAccount();
+  } catch (err) {
     logger.error(err, 'Failed to initialize demo account');
     process.exit(1);
-  });
+  }
 }
 
 // Build the app: middleware stack (logging, CORS, security headers,
@@ -60,7 +74,14 @@ const frontendDist = join(
 );
 // GET /releases/:id is the SPA release page (its API calls are POST), so it
 // is deliberately not listed here.
-const apiPrefixes = ['/api', '/auth', '/capsules', '/checkin', '/health'];
+const apiPrefixes = [
+  '/api',
+  '/auth',
+  '/capsules',
+  '/checkin',
+  '/health',
+  '/metrics',
+];
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

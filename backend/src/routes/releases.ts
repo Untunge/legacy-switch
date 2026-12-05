@@ -8,6 +8,7 @@ import {
   releaseConfirmSchema,
 } from '../types/schemas.js';
 import { getValidatedBody } from '../middleware/validate.js';
+import { rateLimitRelease } from '../middleware/rate-limiter.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
 import logger from '../lib/logger.js';
 
@@ -17,7 +18,7 @@ const router = new Hono();
  * Task 17: POST /releases/:capsuleId/preview
  * Get capsule preview with passphrase verification
  */
-router.post('/:capsuleId/preview', async (c) => {
+router.post('/:capsuleId/preview', rateLimitRelease(), async (c) => {
   try {
     const capsuleId = c.req.param('capsuleId');
     const { token, passphrase } = await getValidatedBody(
@@ -51,7 +52,7 @@ router.post('/:capsuleId/preview', async (c) => {
  * Task 18: POST /releases/:capsuleId/confirm
  * Mark release link as used (one-time use)
  */
-router.post('/:capsuleId/confirm', async (c) => {
+router.post('/:capsuleId/confirm', rateLimitRelease(), async (c) => {
   try {
     const capsuleId = c.req.param('capsuleId');
     const { token } = await getValidatedBody(c, releaseConfirmSchema);

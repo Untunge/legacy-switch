@@ -21,9 +21,14 @@ function urgencyScore(capsule: Capsule): number {
 }
 
 const DashboardPage: React.FC = () => {
-  const { capsules, isLoading } = useCapsules();
+  const { capsules, isLoading, error } = useCapsules();
 
-  if (isLoading) return <div className="text-center py-8">Loading...</div>;
+  if (isLoading)
+    return (
+      <div role="status" className="text-center py-8">
+        Loading capsules...
+      </div>
+    );
 
   const sorted = [...capsules].sort((a, b) => {
     const diff = urgencyScore(a) - urgencyScore(b);
@@ -45,13 +50,15 @@ const DashboardPage: React.FC = () => {
         </Link>
       </div>
 
+      {error && (
+        <div role="alert" className="text-red-300 mb-4">
+          {error}
+        </div>
+      )}
       {capsules.length === 0 ? (
         <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-lg">
-          <p className="text-gray-400 mb-4">No capsules yet.</p>
-          <Link
-            to="/capsule/new"
-            className="text-purple-400 hover:text-purple-300"
-          >
+          <p className="text-gray-300 mb-4">No capsules yet.</p>
+          <Link to="/capsule/new" className="text-purple-300 underline">
             Create your first capsule →
           </Link>
         </div>
@@ -67,10 +74,10 @@ const DashboardPage: React.FC = () => {
                   <h2 className="text-lg font-semibold text-purple-300">
                     {capsule.title}
                   </h2>
-                  <p className="text-sm text-gray-400 mt-1">
+                  <p className="text-sm text-gray-300 mt-1">
                     {capsule.description || 'No description'}
                   </p>
-                  <p className="text-xs text-gray-500 mt-2">
+                  <p className="text-xs text-gray-300 mt-2">
                     Created{' '}
                     {formatDistanceToNow(new Date(capsule.createdAt), {
                       addSuffix: true,
@@ -83,12 +90,14 @@ const DashboardPage: React.FC = () => {
                 <div className="flex gap-2">
                   <Link
                     to={`/capsule/${capsule.id}`}
+                    aria-label={`View capsule ${capsule.title}`}
                     className="px-3 py-1 bg-blue-900 hover:bg-blue-800 rounded text-sm transition"
                   >
                     View
                   </Link>
                   <Link
                     to={`/capsule/${capsule.id}/edit`}
+                    aria-label={`Edit capsule ${capsule.title}`}
                     className="px-3 py-1 bg-yellow-900 hover:bg-yellow-800 rounded text-sm transition"
                   >
                     Edit

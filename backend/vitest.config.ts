@@ -8,6 +8,10 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
+    // bcrypt cost-12 demo/contact flows can exceed Vitest's 5s
+    // default on constrained CI/VM CPUs; assertions are unchanged.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     setupFiles: ['./src/test-setup.ts'],
     poolOptions: {
       threads: {

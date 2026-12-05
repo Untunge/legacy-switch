@@ -1,11 +1,12 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from '../db/index.js';
-import { users, auditLog } from '../db/schema.js';
+import { users } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { env } from '../lib/env.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
-import { generateId, generateAuditHash } from '../lib/crypto-utils.js';
+import { generateId } from '../lib/crypto-utils.js';
+import { logEvent } from './audit-service.js';
 import logger from '../lib/logger.js';
 
 /**
@@ -19,20 +20,6 @@ export interface JWTPayload {
   iat?: number;
   exp?: number;
 }
-
-type AuditAction =
-  | 'login'
-  | 'logout'
-  | 'capsule_create'
-  | 'capsule_update'
-  | 'capsule_delete'
-  | 'capsule_access'
-  | 'checkin'
-  | 'contact_add'
-  | 'contact_remove'
-  | 'release_trigger'
-  | 'release_view';
-type AuditResourceType = 'user' | 'capsule' | 'timer' | 'contact' | 'release';
 
 /**
  * Task 9: User signup
@@ -72,7 +59,7 @@ export async function signup(
   });
 
   // Log signup in audit log
-  await logAuditEvent({
+  await logEvent({
     userId,
     action: 'login',
     resourceType: 'user',
@@ -126,7 +113,7 @@ export async function login(
   }
 
   // Log login in audit log
-  await logAuditEvent({
+  await logEvent({
     userId: user.id,
     action: 'login',
     resourceType: 'user',
@@ -191,45 +178,4 @@ export async function validateSession(
     userId: payload.userId,
     email: payload.email,
   };
-}
-
-/**
- * Audit logging helper
- */
-async function logAuditEvent(options: {
-  userId?: string;
-  action: AuditAction;
-  resourceType?: AuditResourceType;
-  resourceId?: string;
-  details?: Record<string, unknown>;
-}): Promise<void> {
-  // Get previous audit log entry for hash chain
-  const previousEntry = await db
-    .select({ hashOfPrevious: auditLog.hashOfPrevious })
-    .from(auditLog)
-    .limit(1);
-
-  const eventData = {
-    action: options.action,
-    ...(options.resourceType && { resourceType: options.resourceType }),
-    ...(options.resourceId && { resourceId: options.resourceId }),
-    ...(options.details && { ...options.details }),
-  };
-
-  const hashOfPrevious = previousEntry[0]?.hashOfPrevious || null;
-  const hash = generateAuditHash(hashOfPrevious, eventData);
-
-  const entryData = {
-    id: generateId(),
-    userId: options.userId || null,
-    action: options.action as AuditAction,
-    resourceType: (options.resourceType || null) as AuditResourceType | null,
-    resourceId: options.resourceId || null,
-    details: options.details || null,
-    ipHash: null as string | null,
-    hashOfPrevious: hash,
-    timestamp: new Date(),
-  };
-
-  await db.insert(auditLog).values(entryData);
 }

@@ -37,17 +37,22 @@ const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
       <div className="bg-gray-800 border border-purple-800 rounded-lg p-8 max-w-md w-full">
         <h1 className="text-3xl font-bold text-purple-400 mb-6 text-center">
           Create Account
         </h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label
+              htmlFor="register-email"
+              className="block text-sm font-medium text-gray-300 mb-2"
+            >
               Email
             </label>
             <input
+              id="register-email"
+              autoComplete="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -56,10 +61,15 @@ const RegisterPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label
+              htmlFor="register-password"
+              className="block text-sm font-medium text-gray-300 mb-2"
+            >
               Password
             </label>
             <input
+              id="register-password"
+              autoComplete="new-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -70,10 +80,15 @@ const RegisterPage: React.FC = () => {
             <p className="text-xs text-gray-400 mt-1">At least 8 characters</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label
+              htmlFor="register-confirm-password"
+              className="block text-sm font-medium text-gray-300 mb-2"
+            >
               Confirm Password
             </label>
             <input
+              id="register-confirm-password"
+              autoComplete="new-password"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -81,7 +96,11 @@ const RegisterPage: React.FC = () => {
               className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
             />
           </div>
-          {error && <div className="text-red-400 text-sm">{error}</div>}
+          {error && (
+            <div role="alert" className="text-red-300 text-sm">
+              {error}
+            </div>
+          )}
           <button
             type="submit"
             disabled={loading}
@@ -92,12 +111,17 @@ const RegisterPage: React.FC = () => {
         </form>
         <p className="text-center text-gray-400 text-sm mt-4">
           Already have an account?{' '}
-          <Link to="/login" className="text-purple-400 hover:text-purple-300">
+          <Link to="/login" className="text-purple-300 underline">
             Login
           </Link>
         </p>
+        <p className="text-center text-sm mt-2">
+          <Link to="/help" className="text-purple-300 underline">
+            Help
+          </Link>
+        </p>
       </div>
-    </div>
+    </main>
   );
 };
 

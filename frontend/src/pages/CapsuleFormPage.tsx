@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCapsules } from '../hooks/useCapsules';
 import { useContacts } from '../hooks/useContacts';
-import { encrypt, decrypt, sha256 } from '../lib/crypto';
-
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+import { encrypt, decrypt, sha256, wrapCapsulePassphrase } from '../lib/crypto';
+import { apiFetch } from '../lib/api';
 
 interface CapsuleFormPageProps {
   mode: 'create' | 'edit';
@@ -19,11 +18,11 @@ interface PendingContact {
 const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { capsules, createCapsuleAsync, updateCapsule } = useCapsules();
+  const { capsules, createCapsuleAsync, updateCapsuleAsync } = useCapsules();
   // In edit mode, the capsule already exists so contacts are managed directly
   const {
     contacts: existingContacts,
-    addContact,
+    addContactAsync,
     removeContact,
   } = useContacts(mode === 'edit' ? id : undefined);
   const [title, setTitle] = useState('');
@@ -37,6 +36,7 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [decryptionKey, setDecryptionKey] = useState(''); // For edit mode
+  const [originalPassphrase, setOriginalPassphrase] = useState('');
   // Task 46: contacts collected while the capsule does not exist yet
   const [pendingContacts, setPendingContacts] = useState<PendingContact[]>([]);
   const [contactEmail, setContactEmail] = useState('');
@@ -81,6 +81,7 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
       setContent(decrypted);
       setPassphrase(decryptionKey);
       setPassphraseConfirm(decryptionKey);
+      setOriginalPassphrase(decryptionKey);
       setDecryptionKey('');
     } catch (err) {
       setError('Failed to decrypt. Wrong passphrase?');
@@ -88,8 +89,8 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   };
 
   /** Add a contact to the form (create mode: local; edit mode: via API) */
-  const handleAddContact = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddContact = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setContactError('');
 
     if (!contactEmail.includes('@')) {
@@ -108,13 +109,25 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
     };
 
     if (mode === 'edit' && id) {
+      if (!passphrase) {
+        setContactError(
+          'Decrypt the capsule first so the contact passphrase can wrap the capsule passphrase.'
+        );
+        return;
+      }
       try {
-        addContact(contact);
+        const wrappedCapsulePassphrase = await wrapCapsulePassphrase(
+          passphrase,
+          contact.passphrase
+        );
+        await addContactAsync({ ...contact, wrappedCapsulePassphrase });
         setContactEmail('');
         setContactName('');
         setContactPassphrase('');
       } catch (err) {
-        setContactError('Failed to add contact');
+        setContactError(
+          err instanceof Error ? err.message : 'Failed to add contact'
+        );
       }
     } else {
       setPendingContacts([...pendingContacts, contact]);
@@ -131,15 +144,15 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
   ) => {
     for (const contact of list) {
       try {
-        const response = await fetch(
-          `${API_URL}/capsules/${capsuleId}/contacts`,
-          {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(contact),
-          }
+        const wrappedCapsulePassphrase = await wrapCapsulePassphrase(
+          passphrase,
+          contact.passphrase
         );
+        const response = await apiFetch(`/capsules/${capsuleId}/contacts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...contact, wrappedCapsulePassphrase }),
+        });
         if (!response.ok) throw new Error('Failed to add contact');
       } catch (err) {
         // Surface but do not block saving of the capsule itself
@@ -162,6 +175,18 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
       return;
     }
 
+    if (
+      mode === 'edit' &&
+      originalPassphrase &&
+      passphrase !== originalPassphrase &&
+      existingContacts.length > 0
+    ) {
+      setError(
+        'Remove existing contacts before changing the capsule passphrase, then re-add them so their wrapped passphrases stay valid.'
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       // Task 39: Encrypt content with WebCrypto PBKDF2+AES-GCM
@@ -181,7 +206,7 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         const created = await createCapsuleAsync(capsuleData);
         await submitContactsForCapsule(created.id, pendingContacts);
       } else if (id) {
-        updateCapsule({ id, updates: capsuleData });
+        await updateCapsuleAsync({ id, updates: capsuleData });
       }
 
       navigate('/dashboard');
@@ -216,10 +241,14 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         className="bg-gray-800 border border-gray-700 rounded-lg p-6 space-y-4"
       >
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-title"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Title
           </label>
           <input
+            id="capsule-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -229,10 +258,14 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-description"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Description
           </label>
           <textarea
+            id="capsule-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100 h-24"
@@ -241,11 +274,15 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
 
         {mode === 'edit' && !content && (
           <div className="bg-blue-950 border border-blue-700 rounded p-4">
-            <label className="block text-sm font-medium text-blue-300 mb-2">
+            <label
+              htmlFor="decrypt-passphrase"
+              className="block text-sm font-medium text-blue-300 mb-2"
+            >
               Decrypt Existing Content
             </label>
             <div className="flex gap-2">
               <input
+                id="decrypt-passphrase"
                 type="password"
                 value={decryptionKey}
                 onChange={(e) => setDecryptionKey(e.target.value)}
@@ -265,10 +302,14 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-content"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Content
           </label>
           <textarea
+            id="capsule-content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             required
@@ -277,10 +318,15 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-passphrase"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Passphrase
           </label>
           <input
+            id="capsule-passphrase"
+            autoComplete="off"
             type="password"
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
@@ -294,10 +340,15 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-passphrase-confirm"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Confirm Passphrase
           </label>
           <input
+            id="capsule-passphrase-confirm"
+            autoComplete="off"
             type="password"
             value={passphraseConfirm}
             onChange={(e) => setPassphraseConfirm(e.target.value)}
@@ -308,10 +359,14 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label
+            htmlFor="capsule-interval"
+            className="block text-sm font-medium text-gray-300 mb-2"
+          >
             Check-in Interval
           </label>
           <select
+            id="capsule-interval"
             value={interval}
             onChange={(e) => setInterval(e.target.value as any)}
             className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
@@ -329,27 +384,69 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
           </h2>
           <p className="text-xs text-gray-400 mb-4">
             Contacts receive a one-time release link when the timer expires.
-            They need the passphrase you share with them to open the capsule.
+            Each contact can use their own passphrase; it wraps the capsule
+            passphrase in your browser and is never stored in plaintext.
           </p>
 
-          <form onSubmit={handleAddContact} className="space-y-2 mb-4">
+          <div className="space-y-2 mb-4">
+            <label
+              htmlFor="contact-email"
+              className="block text-sm text-gray-300"
+            >
+              Contact email
+            </label>
             <input
+              id="contact-email"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddContact();
+                }
+              }}
               type="email"
+              autoComplete="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="Contact email"
               required
               className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
             />
+            <label
+              htmlFor="contact-name"
+              className="block text-sm text-gray-300"
+            >
+              Contact name (optional)
+            </label>
             <input
+              id="contact-name"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddContact();
+                }
+              }}
               type="text"
               value={contactName}
               onChange={(e) => setContactName(e.target.value)}
               placeholder="Name (optional)"
               className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
             />
+            <label
+              htmlFor="contact-passphrase"
+              className="block text-sm text-gray-300"
+            >
+              Contact passphrase (at least 8 characters)
+            </label>
             <input
-              type="text"
+              id="contact-passphrase"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddContact();
+                }
+              }}
+              type="password"
+              autoComplete="new-password"
               value={contactPassphrase}
               onChange={(e) => setContactPassphrase(e.target.value)}
               placeholder="Contact passphrase (min 8 characters)"
@@ -358,16 +455,18 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
               className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded focus:border-purple-500 outline-none text-gray-100"
             />
             {contactError && (
-              <div className="text-red-400 text-sm">{contactError}</div>
+              <div role="alert" className="text-red-300 text-sm">
+                {contactError}
+              </div>
             )}
             <button
               type="button"
-              onClick={handleAddContact}
+              onClick={() => void handleAddContact()}
               className="px-4 py-2 bg-blue-700 hover:bg-blue-600 rounded font-medium transition"
             >
               Add Contact
             </button>
-          </form>
+          </div>
 
           {displayedContacts.length > 0 && (
             <ul className="space-y-2">
@@ -392,7 +491,8 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
                         );
                       }
                     }}
-                    className="text-red-400 hover:text-red-300 text-sm"
+                    aria-label={`Remove contact ${c.email}`}
+                    className="text-red-300 underline text-sm"
                   >
                     Remove
                   </button>
@@ -402,7 +502,11 @@ const CapsuleFormPage: React.FC<CapsuleFormPageProps> = ({ mode }) => {
           )}
         </div>
 
-        {error && <div className="text-red-400 text-sm">{error}</div>}
+        {error && (
+          <div role="alert" className="text-red-300 text-sm">
+            {error}
+          </div>
+        )}
 
         <div className="flex gap-4 pt-4">
           <button

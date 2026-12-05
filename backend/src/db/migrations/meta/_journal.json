@@ -15,6 +15,13 @@
       "when": 1796421489262,
       "tag": "0001_organic_clea",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796430024750,
+      "tag": "0002_wrapped_contact_passphrase",
+      "breakpoints": true
     }
   ]
 }

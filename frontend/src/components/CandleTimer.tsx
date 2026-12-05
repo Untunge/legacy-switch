@@ -81,16 +81,24 @@ const STATUS_COLORS: Record<string, string> = {
 
 const CandleTimer: React.FC<CandleTimerProps> = ({ timer }) => {
   if (!timer) {
-    return <div className="text-xs text-gray-500">No timer data</div>;
+    return <div className="text-xs text-gray-300">No timer data</div>;
   }
 
   const { flamePercent, statusLabel, label } = getUrgency(timer);
   const color = STATUS_COLORS[timer.status] || STATUS_COLORS.active;
 
   return (
-    <div className="flex items-center gap-3 select-none" title={label}>
+    <div
+      className="flex items-center gap-3 select-none"
+      title={label}
+      role="img"
+      aria-label={`Timer status: ${statusLabel}. ${label}`}
+    >
       {/* Candle body */}
-      <div className="flex flex-col items-center justify-end">
+      <div
+        aria-hidden="true"
+        className="flex flex-col items-center justify-end"
+      >
         {/* Flame (height proportional to time remaining) */}
         <div
           className="transition-all duration-500 ease-out rounded-t-full"

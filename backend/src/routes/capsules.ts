@@ -7,7 +7,7 @@ import {
   deleteCapsule,
 } from '../services/capsule-service.js';
 import { initializeTimer } from '../services/timer-service.js';
-import { getAuditLog } from '../services/audit-service.js';
+import { getAuditLog, verifyAuditChain } from '../services/audit-service.js';
 import { createCapsuleSchema, updateCapsuleSchema } from '../types/schemas.js';
 import { getValidatedBody } from '../middleware/validate.js';
 import { AppError, ErrorCodes } from '../types/errors.js';
@@ -203,6 +203,39 @@ router.get('/:id/audit', async (c) => {
     }
 
     logger.error(err, 'Get audit log error');
+    return c.json(
+      {
+        code: ErrorCodes.INTERNAL_SERVER_ERROR,
+        message: 'Internal server error',
+      },
+      500
+    );
+  }
+});
+
+/**
+ * GET /capsules/:id/audit/verify
+ * Recompute the global audit hash chain for this capsule's entries.
+ */
+router.get('/:id/audit/verify', async (c) => {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const userId = (c as any).get('userId') as string;
+    const capsuleId = c.req.param('id');
+
+    await getCapsule(userId, capsuleId);
+    const verification = await verifyAuditChain(capsuleId);
+
+    return c.json({
+      success: true,
+      data: verification,
+    });
+  } catch (err) {
+    if (err instanceof AppError) {
+      return c.json(err.toJSON(), err.statusCode);
+    }
+
+    logger.error(err, 'Verify audit log error');
     return c.json(
       {
         code: ErrorCodes.INTERNAL_SERVER_ERROR,

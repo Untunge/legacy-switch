@@ -61,6 +61,14 @@ export const addContactSchema = z.object({
     .string()
     .min(8, 'Passphrase must be at least 8 characters')
     .max(255, 'Passphrase must not exceed 255 characters'),
+  // Capsule passphrase encrypted under the contact passphrase in the
+  // owner's browser: hex ciphertext:nonce:salt. Optional so contacts
+  // created by older clients keep the legacy behaviour.
+  wrappedCapsulePassphrase: z
+    .string()
+    .max(4096)
+    .regex(/^[0-9a-f]+:[0-9a-f]{24}:[0-9a-f]{32}$/i)
+    .optional(),
 });
 
 // Release schemas
