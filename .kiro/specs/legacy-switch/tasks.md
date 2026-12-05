@@ -448,7 +448,7 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - Verify rate limits on login, email, token verification
   - Requests exceeding limit return 429 with Retry-After header
 
-- [~] 64. Write documentation for deployment and operations
+- [x] 64. Write documentation for deployment and operations
   - Requirement Coverage: General infrastructure
   - Dependencies: Blocked by Tasks 25 and Task 50
   - Deployment guide, runbook for backups/recovery, troubleshooting guide
@@ -478,6 +478,7 @@ Legacy Switch is a full-stack web application for secure personal legacy managem
   - Dependencies: Blocked by Task 65
   - Quick-start guide, FAQ, security FAQ
   - Help pages linked from app navigation; clear non-technical language
+  - Progress: docs/USER-GUIDE.md written (quick-start, FAQ, security FAQ). In-app help pages and navigation links still to do.
 
 - [~] 69. Implement analytics and monitoring (optional for MVP)
   - Requirement Coverage: General polish
